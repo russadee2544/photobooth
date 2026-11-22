@@ -265,10 +265,10 @@
             <span data-i18n="uploading">Uploading to Cloud...</span>
         </div>
 
-        <!-- Receipt paper with the QR slip on: the QR comes out of the printer after the photo -->
+        <!-- Print first: the download QR shows only after the photo is printed (and on the QR slip, when on) -->
         <div id="slip-note" class="hidden flex items-center gap-3 bg-white rounded-3xl shadow-md border border-gray-200 p-4 mb-6">
             <span class="material-symbols-outlined text-3xl text-gray-800">qr_code_2</span>
-            <p class="text-sm md:text-base font-semibold text-gray-800 leading-snug">กดพิมพ์รูป แล้วจะได้ใบ QR<br><span class="font-normal text-gray-600">สำหรับโหลดรูปและแต่งรูปบนมือถือ ตามออกมาด้วย</span></p>
+            <p class="text-sm md:text-base font-semibold text-gray-800 leading-snug">กดพิมพ์รูปก่อน<br><span id="slip-note-sub" class="font-normal text-gray-600">พิมพ์เสร็จแล้ว QR โหลดรูปและแต่งรูปบนมือถือจะขึ้นให้สแกน</span></p>
         </div>
         <!-- All QR codes (photo, retro, GIF) sit side by side in one row -->
         <div id="qr-row" class="flex flex-nowrap items-start gap-3 md:gap-5 justify-center lg:justify-start mb-6">
@@ -689,18 +689,24 @@
         // One tap prints the photo, cuts, then prints a small slip with the one-QR link (Kiosk.receiptQrEnabled).
         // The QR on screen stays hidden until the photo is printed, so customers do not scan first and run
         // out of time editing on their phone before printing.
+        // Every paper: print first; the QR on screen shows only after printing (printFirst.printed).
         const qrSlip = { offered: false, settled: false, link: null, image: null, waiters: [] };
+        const printFirst = { on: false, printed: false };
         function initQrSlip() {
+            printFirst.on = !!Kiosk.qrEnabled;
             qrSlip.offered = Kiosk.receiptQrEnabled && Kiosk.qrEnabled && !String(Kiosk.paperMode || '').startsWith('photo');
-            if (!qrSlip.offered) return;
+            if (!printFirst.on) return;
             document.getElementById('qr-row').classList.add('hidden');
             document.getElementById('slip-note').classList.remove('hidden');
+            if (qrSlip.offered) {
+                document.getElementById('slip-note-sub').textContent = 'จะได้ใบ QR โหลดรูปและแต่งรูปบนมือถือ พิมพ์ตามออกมาด้วย';
+            }
             const desc = document.querySelector('[data-i18n="print_desc"]');
             if (desc) {
                 desc.removeAttribute('data-i18n');
                 desc.innerText = (localStorage.getItem('pb_lang') || 'th') === 'th'
-                    ? 'กดพิมพ์รูป รับรูปพร้อมใบ QR โหลดรูปลงมือถือ'
-                    : 'Tap print: your photo comes out with a QR slip to get it on your phone.';
+                    ? (qrSlip.offered ? 'กดพิมพ์รูป รับรูปพร้อมใบ QR โหลดรูปลงมือถือ' : 'กดพิมพ์รูปก่อน แล้วสแกน QR โหลดรูปลงมือถือ')
+                    : 'Print first, then scan the QR to get your photos on your phone.';
             }
         }
         function settleQrSlip() {
@@ -711,14 +717,12 @@
             if (!qrSlip.offered || qrSlip.settled || qrSlip.link) return;
             if (!link) {
                 if (share.photos === undefined) return;      // still uploading
-                settleQrSlip();
-                revealScreenQr();                            // no slip possible: whatever QR there is goes back on screen
+                settleQrSlip();                              // no slip: the QR on screen after printing is all there is
                 return;
             }
             qrSlip.link = link;
             qrSlip.image = await makeQrSlip(link, expiresAt).catch(() => null);
             settleQrSlip();
-            if (!qrSlip.image) revealScreenQr();
         }
         // The slip, waiting a little for the upload when the customer taps print very quickly.
         function waitForQrSlip(ms) {
@@ -729,6 +733,7 @@
             });
         }
         function revealScreenQr() {
+            printFirst.printed = true;
             document.getElementById('qr-row').classList.remove('hidden');
             document.getElementById('slip-note').classList.add('hidden');
         }
@@ -1765,6 +1770,7 @@
                 await showPrintComplete();
                 await hidePrintingAnimation();
                 await completePrintJob(jobId, 'device', outcome, copies);
+                showPrintPassNextStep();
             } else {
                 await hidePrintingAnimation();
                 button.textContent = 'ยังยืนยันผลพิมพ์ไม่ได้ กรุณาเรียกพนักงาน';
@@ -1808,25 +1814,39 @@
 
         let autoPauseTimer = null;
         function showPrintPassNextStep() {
+            // After printing: the QR (shown above) stays up to a minute; a button moves on straight away.
             const pass = Session.authorization;
             const panel = document.getElementById('pass-after-print');
             const remaining = document.getElementById('pass-remaining');
-            if (!pass?.passId || !panel) return;
-            remaining.textContent = pass.remaining === 0 ? 'ใช้สิทธิ์พิมพ์ครบแล้ว' : printPassMessage(pass);
-            if (pass.code && pass.remaining !== 0) {
-                remaining.textContent += ` · รหัสของคุณ ${pass.code} (จดไว้ใช้ต่อ)`;
+            if (!panel) return;
+            const actions = document.getElementById('print-actions');
+            if (actions) actions.style.display = 'none';
+            const withPass = !!pass?.passId;
+            if (withPass) {
+                remaining.textContent = pass.remaining === 0 ? 'ใช้สิทธิ์พิมพ์ครบแล้ว' : printPassMessage(pass);
+                if (pass.code && pass.remaining !== 0) {
+                    remaining.textContent += ` · รหัสของคุณ ${pass.code} (จดไว้ใช้ต่อ)`;
+                }
+            } else {
+                remaining.textContent = printFirst.on ? 'พิมพ์เสร็จแล้ว · สแกน QR ด้านบนเพื่อโหลดรูป' : 'พิมพ์เสร็จแล้ว';
+            }
+            if (printFirst.on) {
+                const desc = document.querySelector('#print-panel h1 + p');
+                if (desc) desc.innerText = 'สแกน QR เพื่อโหลดรูปและแต่งรูปบนมือถือ';
             }
             panel.classList.remove('hidden');
-            const usedUp = pass.remaining === 0;
+            const usedUp = !withPass || pass.remaining === 0;
             if (usedUp) {
                 // .btn-modern's inline-flex beats .hidden, so hide it outright.
                 const again = panel.querySelector('button');
                 again.style.display = 'none';
                 again.disabled = true;
                 const home = panel.querySelectorAll('button')[1];
-                if (home) home.textContent = 'กลับหน้าแรก';
+                if (home) home.textContent = printFirst.on ? 'เสร็จแล้ว ไปต่อ →' : 'กลับหน้าแรก';
             }
-            let seconds = usedUp ? 10 : (pass.code ? 60 : 30); // extra time to note down a QR-purchased code
+            // A minute to scan the QR (or note down a QR-purchased code); otherwise a short pause.
+            let seconds = printFirst.on || pass?.code ? 60 : (usedUp ? 10 : 30);
+            panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             const countdown = document.getElementById('pass-auto-pause');
             countdown.textContent = `จะกลับหน้าเริ่มใน ${seconds} วินาที`;
             clearInterval(autoPauseTimer);
