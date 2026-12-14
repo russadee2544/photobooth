@@ -1,5 +1,5 @@
 ﻿# Placeholder art for the New Year 1:1 + message receipt (80 mm) until the owner's frame and stickers arrive.
-#   public/theme-packs/newyear/receipt-1-paper.png   576 x 720: border, photo area, two lines to write on
+#   public/theme-packs/newyear/receipt-1-paper.png   576 x 864: border; square photo on top (2/3), open space below (1/3)
 #   public/stickers/newyear/*.png                    sample stickers (black ink with a white edge for thermal paper)
 # Usage: powershell -NoProfile -File scripts/theme-packs/newyear-placeholder.ps1
 $ErrorActionPreference = 'Stop'
@@ -18,13 +18,9 @@ function New-Canvas([int]$w, [int]$h, [bool]$transparent) {
 }
 
 # ---- paper -----------------------------------------------------------------------------------
-$b, $g = New-Canvas 576 720 $false
+$b, $g = New-Canvas 576 864 $false
 $pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::Black), 3
-$g.DrawRectangle($pen, 10, 10, 556, 700)
-$dot = New-Object System.Drawing.Pen ([System.Drawing.Color]::Black), 2
-$dot.DashStyle = 'Dot'
-$g.DrawLine($dot, 48, 640, 528, 640)
-$g.DrawLine($dot, 48, 674, 528, 674)
+$g.DrawRectangle($pen, 10, 10, 556, 844)
 # (the kiosk prints the date under the lines itself)
 $b.Save((Join-Path $packDir 'receipt-1-paper.png'), [System.Drawing.Imaging.ImageFormat]::Png); $g.Dispose(); $b.Dispose()
 
