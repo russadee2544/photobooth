@@ -545,7 +545,8 @@
         return patches;
     }
 
-    const TEXT_VARIABLES = ['event_name', 'date', 'time'];
+    // message: the customer's own words (typed on their phone), empty when there are none.
+    const TEXT_VARIABLES = ['event_name', 'date', 'time', 'message'];
 
     function resolveTextVariables(text, values) {
         return String(text || '').replace(/\{([a-z_]+)\}/g, (match, key) => {
@@ -665,6 +666,10 @@
             canvas,
             overlay: normalizeTemplateOverlay(source.overlay),
             artboard: normalizeArtboard(source.artboard, canvas),
+            // Customers may put stickers on this template (decorate.html); stickers = the set under /stickers/.
+            decorate: source.decorate && typeof source.decorate === 'object'
+                ? { stickers: String(source.decorate.stickers || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 40) }
+                : null,
             slots,
             printSettings: {
                 printTwoPerPage: source.printSettings?.printTwoPerPage ?? fallback.printTwoPerPage,

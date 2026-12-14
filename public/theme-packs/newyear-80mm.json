@@ -1,0 +1,87 @@
+{
+  "packId": "newyear-80mm",
+  "version": 1,
+  "name": "New Year 1:1 (80mm)",
+  "templates": [
+    {
+      "schemaVersion": 1,
+      "templateId": "custom_pack_newyear_80_1",
+      "layoutId": "1_1x1",
+      "name": "ปีใหม่ 1:1 + ข้อความ · 80mm",
+      "type": "thermal80",
+      "orientation": "portrait",
+      "enabled": true,
+      "isCustom": true,
+      "canvas": {
+        "width": 576,
+        "height": 720,
+        "dpi": 203,
+        "backgroundColor": "#FFFFFF",
+        "backgroundImage": "/theme-packs/newyear/receipt-1-paper.png",
+        "backgroundFitMode": "stretch",
+        "safeMargin": {
+          "top": 0,
+          "bottom": 0,
+          "left": 0,
+          "right": 0
+        },
+        "bleedMargin": {
+          "top": 0,
+          "bottom": 0,
+          "left": 0,
+          "right": 0
+        }
+      },
+      "overlay": {
+        "url": "",
+        "zIndex": 100,
+        "fitMode": "cover"
+      },
+      "artboard": [
+        {
+          "id": "message",
+          "name": "Customer message",
+          "type": "text",
+          "placement": "front",
+          "x": 44,
+          "y": 572,
+          "width": 488,
+          "height": 110,
+          "rotation": 0,
+          "zIndex": 50,
+          "opacity": 1,
+          "visible": true,
+          "text": "{message}",
+          "fontFamily": "Prompt",
+          "fontWeight": 500,
+          "fontSize": 34,
+          "color": "#111111",
+          "align": "center",
+          "lineHeight": 1.45,
+          "autoFit": true
+        }
+      ],
+      "slots": [
+        {
+          "index": 1,
+          "x": 24,
+          "y": 24,
+          "width": 528,
+          "height": 528,
+          "rotation": 0,
+          "zIndex": 1,
+          "focusX": 0.5,
+          "focusY": 0.42,
+          "shape": "rectangle"
+        }
+      ],
+      "decorate": {
+        "stickers": "newyear"
+      },
+      "printSettings": {
+        "printTwoPerPage": false,
+        "paperSize": "80mm"
+      }
+    }
+  ]
+}

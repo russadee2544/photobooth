@@ -175,6 +175,7 @@ export default defineConfig({
         payment: resolve(import.meta.dirname, 'payment.html'),
         buy: resolve(import.meta.dirname, 'buy.html'),
         filter: resolve(import.meta.dirname, 'filter.html'),
+        decorate: resolve(import.meta.dirname, 'decorate.html'),
         processing: resolve(import.meta.dirname, 'processing.html'),
         print: resolve(import.meta.dirname, 'print.html'),
         admin: resolve(import.meta.dirname, 'admin.html'),

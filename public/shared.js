@@ -2415,7 +2415,8 @@ function templateTextVariables() {
     return {
         event_name: eventName,
         date: now.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }),
-        time: now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+        time: now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }),
+        message: String(Session.get('message') || '').slice(0, 80)
     };
 }
 
@@ -2634,9 +2635,25 @@ async function drawTemplateUnit(ctx, schema, images, templateName, customThemeOb
     ctx.restore();
 }
 
+// The customer's own stickers (decorate.html), as extra front layers of the template they were placed on.
+// Session 'decor' = { templateId, stickers: [{ url, x, y, width, height, rotation }] } in template canvas units.
+const MAX_CUSTOMER_STICKERS = 30;
+function withCustomerDecor(template) {
+    if (!template || !template.decorate) return template;
+    const decor = Session.get('decor');
+    if (!decor || decor.templateId !== template.templateId || !Array.isArray(decor.stickers)) return template;
+    const ok = (url) => typeof url === 'string' && /^\/stickers\/[a-z0-9_-]+\/[a-z0-9_.-]+\.png$/i.test(url);
+    const extra = decor.stickers.filter((s) => s && ok(s.url)).slice(0, MAX_CUSTOMER_STICKERS).map((s, i) => ({
+        id: 'customer_sticker_' + i, name: 'Customer sticker', type: 'image', url: s.url, placement: 'front',
+        x: Number(s.x) || 0, y: Number(s.y) || 0, width: Math.max(1, Number(s.width) || 1), height: Math.max(1, Number(s.height) || 1),
+        rotation: Number(s.rotation) || 0, zIndex: 900 + i, opacity: 1, visible: true
+    }));
+    return extra.length ? { ...template, artboard: [...(template.artboard || []), ...extra] } : template;
+}
+
 async function composeTemplateBySchema(photos, templateName, outputWidth, customThemeObj, schema, paperMode) {
     const engine = window.PhotoTemplateEngine;
-    const normalized = engine.normalizeTemplate(schema);
+    const normalized = withCustomerDecor(engine.normalizeTemplate(schema));
     const images = await Promise.all((photos || []).map(loadTemplateImage));
     const preview = Number(outputWidth) < 1000;
     let canvasWidth;
@@ -2928,7 +2945,7 @@ async function prepareStudioBundle(shots, layoutStr) {
         const bundle = { shots: images.map((img) => studioScaled(img, STUDIO_SHOT_EDGE)), frame: null };
         const schema = window.PhotoTemplateEngine && TemplateCatalog.current(layoutStr);
         if (schema) {
-            const t = PhotoTemplateEngine.normalizeTemplate(schema);
+            const t = withCustomerDecor(PhotoTemplateEngine.normalizeTemplate(schema));
             const width = STUDIO_FRAME_WIDTH, height = Math.round(width * t.canvas.height / t.canvas.width);
             const k = width / t.canvas.width;
             const layer = async (pass, type) => {
@@ -3110,7 +3127,7 @@ const THEME_PACK_URLS = ['/theme-packs/wanted-58mm.json', '/theme-packs/exhibiti
     '/theme-packs/wanted-80mm.json', '/theme-packs/exhibition-80mm.json', '/theme-packs/boarding-80mm.json',
     '/theme-packs/goodvibes-80mm.json', '/theme-packs/pinkretro-80mm.json', '/theme-packs/moment-80mm.json',
     '/theme-packs/lace-80mm.json', '/theme-packs/slowdays-80mm.json',
-    '/theme-packs/memoryreport-80mm.json', '/theme-packs/airline-80mm.json'];
+    '/theme-packs/memoryreport-80mm.json', '/theme-packs/airline-80mm.json', '/theme-packs/newyear-80mm.json'];
 const ThemePacks = {
     async installAll() {
         for (const url of THEME_PACK_URLS) {

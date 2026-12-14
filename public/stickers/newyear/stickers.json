@@ -1,0 +1,63 @@
+{
+  "set": "newyear",
+  "note": "Placeholder stickers until the owner sends the real PNGs (scripts/theme-packs/newyear-placeholder.ps1).",
+  "groups": [
+    {
+      "id": "words",
+      "label": "ข้อความ",
+      "items": [
+        {
+          "file": "sawasdee-2570.png",
+          "w": 900,
+          "h": 240,
+          "size": 0.7,
+          "label": "สวัสดีปีใหม่ 2570"
+        },
+        {
+          "file": "happy-new-year.png",
+          "w": 900,
+          "h": 260,
+          "size": 0.7,
+          "label": "Happy New Year"
+        },
+        {
+          "file": "year-2027.png",
+          "w": 700,
+          "h": 300,
+          "size": 0.45,
+          "label": "2027"
+        }
+      ]
+    },
+    {
+      "id": "decor",
+      "label": "ตกแต่ง",
+      "items": [
+        {
+          "file": "star.png",
+          "w": 300,
+          "h": 300,
+          "size": 0.2
+        },
+        {
+          "file": "sparkle.png",
+          "w": 300,
+          "h": 300,
+          "size": 0.18
+        },
+        {
+          "file": "heart.png",
+          "w": 300,
+          "h": 300,
+          "size": 0.2
+        },
+        {
+          "file": "firework.png",
+          "w": 300,
+          "h": 300,
+          "size": 0.3
+        }
+      ]
+    }
+  ]
+}
