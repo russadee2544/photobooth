@@ -23,11 +23,9 @@ $pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::Black), 3
 $g.DrawRectangle($pen, 10, 10, 556, 700)
 $dot = New-Object System.Drawing.Pen ([System.Drawing.Color]::Black), 2
 $dot.DashStyle = 'Dot'
-$g.DrawLine($dot, 48, 628, 528, 628)
-$g.DrawLine($dot, 48, 676, 528, 676)
-$f = New-Object System.Drawing.Font 'Segoe UI', 11, ([System.Drawing.FontStyle]::Bold)
-$fmt = New-Object System.Drawing.StringFormat; $fmt.Alignment = 'Center'
-$g.DrawString('BAANMAI AI-OON  ·  2027', $f, [System.Drawing.Brushes]::Black, (New-Object System.Drawing.RectangleF 0, 686, 576, 22), $fmt)
+$g.DrawLine($dot, 48, 640, 528, 640)
+$g.DrawLine($dot, 48, 674, 528, 674)
+# (the kiosk prints the date under the lines itself)
 $b.Save((Join-Path $packDir 'receipt-1-paper.png'), [System.Drawing.Imaging.ImageFormat]::Png); $g.Dispose(); $b.Dispose()
 
 # ---- stickers --------------------------------------------------------------------------------
