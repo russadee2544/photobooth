@@ -246,6 +246,13 @@
             /* The slide-up entrance would leave a transform on the panel; the page simply appears here. */
             .fade-up-enter { animation: none !important; transform: none !important; opacity: 1 !important; }
         }
+
+        /* After printing: the download QR gets a screen of its own (showQrScreen). */
+        body.qr-screen { justify-content: center; justify-content: safe center; }
+        body.qr-screen #print-preview { display: none; }
+        body.qr-screen #print-panel { flex: 1 1 auto; width: 100%; align-items: center; justify-content: center; justify-content: safe center; text-align: center; padding-top: 4.5rem; }
+        body.qr-screen #qr-row { justify-content: center; text-align: left; }
+        body.qr-screen #pass-after-print { width: 100%; max-width: 26rem; }
     </style>
 </head>
 <body class="bg-gray-50 text-gray-900 font-sans min-h-screen flex flex-col-reverse lg:flex-row overflow-y-auto">
@@ -682,8 +689,10 @@
                 qrContainer.classList.add('hidden');
             }
 
-            new IdleTimer(120000, 'home.html').start();
+            idleTimer = new IdleTimer(120000, 'home.html');
+            idleTimer.start();
         });
+        let idleTimer = null;
 
         // ---- download-QR slip after the photo (receipt paper) --------------------------------------------
         // One tap prints the photo, cuts, then prints a small slip with the one-QR link (Kiosk.receiptQrEnabled).
@@ -1812,9 +1821,24 @@
             document.getElementById('print-simulator-modal').classList.add('hidden');
         }
 
+        // The printed photo leaves the screen: only the QR, the countdown and the way home stay. The page's own
+        // one-minute countdown takes over from the idle timer, so the QR is not cut short.
+        function showQrScreen() {
+            idleTimer?.stop();
+            const th = (localStorage.getItem('pb_lang') || 'th') === 'th';
+            const title = document.querySelector('#print-panel h1');
+            const desc = document.querySelector('#print-panel h1 + p');
+            title.removeAttribute('data-i18n');
+            title.textContent = th ? 'สแกน QR รับรูปภาพ' : 'Scan to get your photos';
+            desc.removeAttribute('data-i18n');
+            desc.textContent = th ? 'สแกนด้วยมือถือ เพื่อโหลดรูปและแต่งรูป' : 'Scan with your phone to save and edit them.';
+            document.body.classList.add('qr-screen');
+            window.scrollTo(0, 0);
+        }
+
         let autoPauseTimer = null;
         function showPrintPassNextStep() {
-            // After printing: the QR (shown above) stays up to a minute; a button moves on straight away.
+            // After printing: the QR screen stays up to a minute; a button moves on straight away.
             const pass = Session.authorization;
             const panel = document.getElementById('pass-after-print');
             const remaining = document.getElementById('pass-remaining');
@@ -1828,12 +1852,9 @@
                     remaining.textContent += ` · รหัสของคุณ ${pass.code} (จดไว้ใช้ต่อ)`;
                 }
             } else {
-                remaining.textContent = printFirst.on ? 'พิมพ์เสร็จแล้ว · สแกน QR ด้านบนเพื่อโหลดรูป' : 'พิมพ์เสร็จแล้ว';
+                remaining.textContent = 'พิมพ์เสร็จแล้ว';
             }
-            if (printFirst.on) {
-                const desc = document.querySelector('#print-panel h1 + p');
-                if (desc) desc.innerText = 'สแกน QR เพื่อโหลดรูปและแต่งรูปบนมือถือ';
-            }
+            if (printFirst.on) showQrScreen();
             panel.classList.remove('hidden');
             const usedUp = !withPass || pass.remaining === 0;
             if (usedUp) {
@@ -1842,17 +1863,17 @@
                 again.style.display = 'none';
                 again.disabled = true;
                 const home = panel.querySelectorAll('button')[1];
-                if (home) home.textContent = printFirst.on ? 'เสร็จแล้ว ไปต่อ →' : 'กลับหน้าแรก';
+                if (home) home.textContent = 'กลับหน้าแรก';
             }
             // A minute to scan the QR (or note down a QR-purchased code); otherwise a short pause.
             let seconds = printFirst.on || pass?.code ? 60 : (usedUp ? 10 : 30);
             panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             const countdown = document.getElementById('pass-auto-pause');
-            countdown.textContent = `จะกลับหน้าเริ่มใน ${seconds} วินาที`;
+            countdown.textContent = `จะกลับหน้าแรกใน ${seconds} วินาที`;
             clearInterval(autoPauseTimer);
             autoPauseTimer = setInterval(() => {
                 seconds -= 1;
-                countdown.textContent = `จะกลับหน้าเริ่มใน ${seconds} วินาที`;
+                countdown.textContent = `จะกลับหน้าแรกใน ${seconds} วินาที`;
                 if (seconds <= 0) {
                     clearInterval(autoPauseTimer);
                     void pausePrintPassAndGoHome();
@@ -1892,7 +1913,7 @@
             document.getElementById('print-simulator-modal').classList.add('hidden');
             const button = document.getElementById('btn-print');
             button.disabled = false;
-            button.innerHTML = '<span class="material-symbols-outlined text-sm">print</span><span id="btn-print-text">Print Receipt Set (2)</span>';
+            button.innerHTML = '<span class="material-symbols-outlined text-sm">print</span><span id="btn-print-text">พิมพ์รูป</span>';
         }
     </script>
 </body>
