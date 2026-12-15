@@ -72,3 +72,8 @@ import_map = "./functions/kiosk-heartbeat/deno.json"
 enabled = true
 verify_jwt = false
 import_map = "./functions/theme-sync/deno.json"
+
+[functions.phone-print]
+enabled = true
+verify_jwt = false
+import_map = "./functions/phone-print/deno.json"

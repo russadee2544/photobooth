@@ -365,6 +365,31 @@
             } catch (_) { /* keep the cached price */ }
         }
 
+        // Phone prints (sticker frames): pictures customers finished on their phones print here while nobody
+        // is using the kiosk; the agent takes them from the server's queue for this kiosk.
+        function startPhonePrints() {
+            if (typeof window.PhotoboothPrinter?.printPhoneJobs !== 'function') return;
+            if (!String(Kiosk.paperMode || '').startsWith('thermal')) return;
+            let banner = null;
+            const poll = async () => {
+                if (document.hidden) return;
+                const printerName = (JSON.parse(localStorage.getItem('kiosk_printer_config') || '{}').systemPrinterName) || '';
+                const result = await window.PhotoboothPrinter.printPhoneJobs({ paperMode: Kiosk.paperMode, printerName }).catch(() => null);
+                if (!result || !result.printed) return;
+                if (typeof markPrinted === 'function') markPrinted(result.printed);
+                if (!banner) {
+                    banner = document.createElement('div');
+                    banner.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:80;background:#111;color:#fff;padding:14px 22px;border-radius:999px;font-weight:600;box-shadow:0 12px 30px rgba(0,0,0,.25)';
+                    document.body.appendChild(banner);
+                }
+                banner.textContent = 'พิมพ์รูปที่ส่งมาจากมือถือแล้ว รับที่ช่องกระดาษได้เลย';
+                banner.hidden = false;
+                setTimeout(() => { banner.hidden = true; }, 8000);
+            };
+            setTimeout(poll, 2500);
+            setInterval(poll, 12000);
+        }
+
         document.addEventListener('DOMContentLoaded', async () => {
             refreshMinPrice();
             document.getElementById('film-notice').hidden = !Kiosk.homeNoticeEnabled;
@@ -378,6 +403,7 @@
             snapshotGifSetting();
             await purgeExpiredFinalAssets();
             new IdleTimer(120000, 'home.html').start();
+            startPhonePrints();
 
             document.addEventListener('keydown', (e) => {
                 const modal = document.getElementById('admin-modal');
