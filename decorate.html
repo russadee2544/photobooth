@@ -31,10 +31,28 @@
         .tray-item { flex: 0 0 auto; width: 92px; height: 92px; border-radius: 1rem; background: #fff; border: 1px solid #e5e7eb; padding: 8px;
             display: flex; align-items: center; justify-content: center; transition: transform .12s; }
         .tray-item:active { transform: scale(.94); }
+        .tray-item.wide { width: 168px; }
         .tray-item img { max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; }
+        /* Page layout in plain CSS (the shared stylesheet is prebuilt, so new utility classes would not exist). */
+        body.decorate { height: 100vh; height: 100dvh; }
+        #decor-main { flex: 1 1 auto; min-height: 0; width: 100%; max-width: 72rem; margin: 0 auto; padding: 5rem 1rem 1rem;
+            display: flex; flex-direction: column; gap: 1.25rem; }
+        #pic { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: .5rem; }
+        #stage-wrap { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
+        #panel { flex: 0 0 auto; min-width: 0; display: flex; flex-direction: column; gap: .75rem; }
+        #tray { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .25rem; }
+        #panel-actions { display: flex; gap: .5rem; }
+        #panel-actions .grow2 { flex: 2 1 0; }
+        #panel-actions .grow1 { flex: 1 1 0; }
+        @media (min-width: 900px) {
+            #decor-main { flex-direction: row; padding-left: 2rem; padding-right: 2rem; }
+            #panel { flex: 0 0 360px; min-height: 0; }
+            #tray { flex-wrap: wrap; overflow-x: hidden; overflow-y: auto; align-content: flex-start; flex: 1 1 auto; min-height: 0; }
+            #panel-actions { margin-top: auto; }
+        }
     </style>
 </head>
-<body class="bg-gray-50 text-gray-900 font-sans min-h-screen overflow-hidden relative flex flex-col">
+<body class="decorate bg-gray-50 text-gray-900 font-sans overflow-hidden relative flex flex-col">
 
     <header class="kiosk-header">
         <button onclick="goBack()" class="flex items-center gap-2 text-gray-500 hover:text-gray-900 transition-colors">
@@ -45,10 +63,10 @@
         <div class="w-20"></div>
     </header>
 
-    <main class="flex-grow min-h-0 pt-20 pb-4 px-4 sm:px-8 w-full max-w-6xl mx-auto flex flex-col lg:flex-row gap-5 fade-up-enter">
+    <main id="decor-main" class="fade-up-enter">
         <!-- Picture -->
-        <section class="flex-1 min-h-0 flex flex-col items-center justify-center gap-2">
-            <div id="stage-wrap" class="flex-1 min-h-0 w-full flex items-center justify-center">
+        <section id="pic">
+            <div id="stage-wrap">
                 <div id="stage" class="hidden">
                     <img class="base" id="base-img" alt="">
                 </div>
@@ -60,17 +78,17 @@
         </section>
 
         <!-- Stickers -->
-        <section class="lg:w-[380px] shrink-0 flex flex-col gap-3 min-h-0">
+        <section id="panel">
             <div>
                 <h1 class="text-xl md:text-2xl font-bold tracking-tight">ตกแต่งด้วยสติกเกอร์</h1>
                 <p id="message-hint" class="hidden text-xs md:text-sm text-gray-500 mt-1">ช่องใต้รูปเว้นไว้ให้เขียนข้อความด้วยปากกาหลังพิมพ์</p>
             </div>
             <div id="tray-tabs" class="flex gap-2 overflow-x-auto no-scrollbar"></div>
-            <div id="tray" class="flex lg:flex-wrap gap-2 overflow-x-auto lg:overflow-y-auto no-scrollbar lg:max-h-[46vh] pb-1"></div>
+            <div id="tray" class="no-scrollbar"></div>
             <p id="tray-empty" class="hidden text-sm text-gray-500">ยังไม่มีสติกเกอร์สำหรับธีมนี้</p>
-            <div class="flex gap-2 mt-auto">
-                <button type="button" onclick="clearAll()" class="btn-modern btn-secondary text-sm px-4 py-3 flex-1">ล้างสติกเกอร์</button>
-                <button type="button" id="btn-continue" onclick="saveAndContinue()" class="btn-modern btn-primary text-base px-6 py-3 flex-[2] group">
+            <div id="panel-actions">
+                <button type="button" onclick="clearAll()" class="btn-modern btn-secondary text-sm px-4 py-3 grow1">ล้างสติกเกอร์</button>
+                <button type="button" id="btn-continue" onclick="saveAndContinue()" class="btn-modern btn-primary text-base px-6 py-3 grow2 group">
                     ถัดไป <span class="material-symbols-outlined ml-2 text-sm group-hover:translate-x-1 transition-transform">east</span>
                 </button>
             </div>
@@ -96,7 +114,6 @@
             if (previous && previous.templateId === template.templateId && Array.isArray(previous.stickers)) {
                 stickers = previous.stickers.slice(0, MAX_STICKERS);
             }
-            Session.set('decor', null);     // the base picture is drawn without them; they live on the stage
             await renderBase();
             await loadTray(template.decorate.stickers);
             document.getElementById('message-hint').classList.toggle('hidden',
@@ -113,7 +130,12 @@
             if (filter !== 'original' && typeof applyPhotosFilter === 'function') {
                 try { photos = await applyPhotosFilter(photos, filter); } catch (_) {}
             }
-            const canvas = await composePhotoByMode(photos, Session.template || 'light', 720, null, Session.layout, null);
+            // The base picture is drawn without the stickers (they live on the stage), then the saved ones go back.
+            const saved = Session.get('decor');
+            Session.set('decor', null);
+            let canvas;
+            try { canvas = await composePhotoByMode(photos, Session.template || 'light', 720, null, Session.layout, null); }
+            finally { Session.set('decor', saved); }
             document.getElementById('base-img').src = canvas.toDataURL('image/jpeg', 0.88);
             document.getElementById('loading').classList.add('hidden');
             stage.classList.remove('hidden');
@@ -155,7 +177,7 @@
             tray.replaceChildren(...group.items.map((item) => {
                 const b = document.createElement('button');
                 b.type = 'button';
-                b.className = 'tray-item';
+                b.className = 'tray-item' + ((item.w || 1) / (item.h || 1) > 1.6 ? ' wide' : '');
                 const img = document.createElement('img');
                 img.src = `/stickers/${setId}/${item.file}`;
                 img.alt = item.label || '';
@@ -174,9 +196,10 @@
             stickers.push({ url, x: (W - width) / 2 + n * W * 0.03, y: (H - height) / 2 - H * 0.08 + n * H * 0.03, width, height, rotation: 0 });
             selected = stickers.length - 1;
             drawStickers();
+            save();
         }
 
-        function clearAll() { stickers = []; selected = -1; drawStickers(); }
+        function clearAll() { stickers = []; selected = -1; drawStickers(); save(); }
 
         // ---- stage --------------------------------------------------------------------------------
         function drawStickers() {
@@ -215,7 +238,7 @@
             selected = i;
             stage.querySelectorAll('.stk').forEach((el, j) => el.classList.toggle('sel', j === i));
         }
-        function removeSticker(i) { stickers.splice(i, 1); selected = -1; drawStickers(); }
+        function removeSticker(i) { stickers.splice(i, 1); selected = -1; drawStickers(); save(); }
 
         // Canvas units per screen pixel.
         const unit = () => template.canvas.width / stage.getBoundingClientRect().width;
@@ -270,6 +293,7 @@
                 activeGesture = false;
                 keepInside(s);
                 place(el, s);
+                save();
             };
             window.addEventListener('pointermove', move);
             window.addEventListener('pointerup', up);
@@ -300,6 +324,7 @@
                 window.removeEventListener('pointercancel', up);
                 keepInside(s);
                 place(el, s);
+                save();
             };
             window.addEventListener('pointermove', move);
             window.addEventListener('pointerup', up);
