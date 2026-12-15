@@ -342,7 +342,7 @@ const TemplateCatalog = {
     },
     requiredShots(layoutId = Session.layout) {
         const template = this.current(layoutId);
-        if (template && template.slots.length) return template.slots.length;
+        if (template && template.slots.length) return window.PhotoTemplateEngine ? Math.max(1, PhotoTemplateEngine.shotCount(template)) : template.slots.length;
         const engine = window.PhotoTemplateEngine;
         return engine ? engine.parseLayout(layoutId).count : (parseInt(layoutId, 10) || 3);
     }
@@ -2543,7 +2543,7 @@ async function drawTemplateUnit(ctx, schema, images, templateName, customThemeOb
     if (pass === 'under') { ctx.restore(); return; }
 
     if (pass !== 'over') schema.slots.slice().sort((a, b) => a.zIndex - b.zIndex).forEach((slot) => {
-        const image = images[slot.index - 1];
+        const image = images[engine.slotPhoto(schema, slot) - 1];
         const x = slot.x * scaleX;
         const y = slot.y * scaleY;
         const width = slot.width * scaleX;
@@ -2601,7 +2601,8 @@ async function drawTemplateUnit(ctx, schema, images, templateName, customThemeOb
 
     await drawArtboardLayers('front');
 
-    drawTemplateTheme(ctx, templateName, customThemeObj, target.width, target.height);
+    // Sticker frames are full designs with their own lettering: no date stamp over the photo.
+    if (!schema.decorate) drawTemplateTheme(ctx, templateName, customThemeObj, target.width, target.height);
 
     const customOverlay = customThemeObj && customThemeObj.theme_type === 'png'
         ? await loadTemplateImage(customThemeObj.png_image)
@@ -2958,7 +2959,7 @@ async function prepareStudioBundle(shots, layoutStr) {
                 width, height,
                 under: await layer('under', 'jpeg'),
                 over: await layer('over', 'png'),
-                slots: t.slots.map((s) => ({ index: s.index, x: Math.round(s.x * k), y: Math.round(s.y * k),
+                slots: t.slots.map((s) => ({ index: PhotoTemplateEngine.slotPhoto(t, s), x: Math.round(s.x * k), y: Math.round(s.y * k),
                     width: Math.round(s.width * k), height: Math.round(s.height * k), rotation: s.rotation || 0,
                     shape: s.shape || 'rectangle', focusX: s.focusX ?? 0.5, focusY: s.focusY ?? 0.42, zIndex: s.zIndex || s.index }))
             };

@@ -1,23 +1,23 @@
 {
   "packId": "newyear-80mm",
-  "version": 2,
-  "name": "New Year 1:1 (80mm)",
+  "version": 3,
+  "name": "New Year (80mm)",
   "templates": [
     {
       "schemaVersion": 1,
-      "templateId": "custom_pack_newyear_80_1",
+      "templateId": "custom_pack_newyear_80_phototop",
       "layoutId": "1_1x1",
-      "name": "ปีใหม่ 1:1 + ข้อความ · 80mm",
+      "name": "ปีใหม่ · รูปด้านบน",
       "type": "thermal80",
       "orientation": "portrait",
       "enabled": true,
       "isCustom": true,
       "canvas": {
         "width": 576,
-        "height": 864,
+        "height": 1024,
         "dpi": 203,
         "backgroundColor": "#FFFFFF",
-        "backgroundImage": "/theme-packs/newyear/receipt-1-paper.png",
+        "backgroundImage": "/theme-packs/newyear/phototop-paper.png",
         "backgroundFitMode": "stretch",
         "safeMargin": {
           "top": 0,
@@ -43,10 +43,10 @@
           "name": "Customer message",
           "type": "text",
           "placement": "front",
-          "x": 44,
-          "y": 610,
-          "width": 488,
-          "height": 180,
+          "x": 40,
+          "y": 600,
+          "width": 496,
+          "height": 300,
           "rotation": 0,
           "zIndex": 50,
           "opacity": 1,
@@ -54,7 +54,7 @@
           "text": "{message}",
           "fontFamily": "Prompt",
           "fontWeight": 500,
-          "fontSize": 38,
+          "fontSize": 40,
           "color": "#111111",
           "align": "center",
           "lineHeight": 1.35,
@@ -64,12 +64,200 @@
       "slots": [
         {
           "index": 1,
-          "x": 24,
-          "y": 24,
-          "width": 528,
-          "height": 528,
+          "x": 0,
+          "y": 0,
+          "width": 576,
+          "height": 512,
           "rotation": 0,
           "zIndex": 1,
+          "focusX": 0.5,
+          "focusY": 0.42,
+          "shape": "rectangle"
+        }
+      ],
+      "decorate": {
+        "stickers": "newyear"
+      },
+      "printSettings": {
+        "printTwoPerPage": false,
+        "paperSize": "80mm"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "templateId": "custom_pack_newyear_80_photobottom",
+      "layoutId": "1_1x1",
+      "name": "ปีใหม่ · รูปด้านล่าง",
+      "type": "thermal80",
+      "orientation": "portrait",
+      "enabled": true,
+      "isCustom": true,
+      "canvas": {
+        "width": 576,
+        "height": 1024,
+        "dpi": 203,
+        "backgroundColor": "#FFFFFF",
+        "backgroundImage": "/theme-packs/newyear/photobottom-paper.png",
+        "backgroundFitMode": "stretch",
+        "safeMargin": {
+          "top": 0,
+          "bottom": 0,
+          "left": 0,
+          "right": 0
+        },
+        "bleedMargin": {
+          "top": 0,
+          "bottom": 0,
+          "left": 0,
+          "right": 0
+        }
+      },
+      "overlay": {
+        "url": "",
+        "zIndex": 100,
+        "fitMode": "cover"
+      },
+      "artboard": [
+        {
+          "id": "message",
+          "name": "Customer message",
+          "type": "text",
+          "placement": "front",
+          "x": 40,
+          "y": 110,
+          "width": 496,
+          "height": 330,
+          "rotation": 0,
+          "zIndex": 50,
+          "opacity": 1,
+          "visible": true,
+          "text": "{message}",
+          "fontFamily": "Prompt",
+          "fontWeight": 500,
+          "fontSize": 40,
+          "color": "#111111",
+          "align": "center",
+          "lineHeight": 1.35,
+          "autoFit": true
+        }
+      ],
+      "slots": [
+        {
+          "index": 1,
+          "x": 0,
+          "y": 512,
+          "width": 576,
+          "height": 512,
+          "rotation": 0,
+          "zIndex": 1,
+          "focusX": 0.5,
+          "focusY": 0.42,
+          "shape": "rectangle"
+        }
+      ],
+      "decorate": {
+        "stickers": "newyear"
+      },
+      "printSettings": {
+        "printTwoPerPage": false,
+        "paperSize": "80mm"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "templateId": "custom_pack_newyear_80_double",
+      "layoutId": "1_3x4",
+      "name": "ปีใหม่ · รูปซ้อน",
+      "type": "thermal80",
+      "orientation": "portrait",
+      "enabled": true,
+      "isCustom": true,
+      "canvas": {
+        "width": 576,
+        "height": 1024,
+        "dpi": 203,
+        "backgroundColor": "#FFFFFF",
+        "backgroundImage": "/theme-packs/newyear/double-paper.png",
+        "backgroundFitMode": "stretch",
+        "safeMargin": {
+          "top": 0,
+          "bottom": 0,
+          "left": 0,
+          "right": 0
+        },
+        "bleedMargin": {
+          "top": 0,
+          "bottom": 0,
+          "left": 0,
+          "right": 0
+        }
+      },
+      "overlay": {
+        "url": "",
+        "zIndex": 100,
+        "fitMode": "cover"
+      },
+      "artboard": [
+        {
+          "id": "border",
+          "name": "Torn edge, tape and border",
+          "type": "image",
+          "url": "/theme-packs/newyear/double-over.png",
+          "placement": "front",
+          "x": 0,
+          "y": 0,
+          "width": 576,
+          "height": 1024,
+          "rotation": 0,
+          "zIndex": 40,
+          "opacity": 1,
+          "visible": true
+        },
+        {
+          "id": "message",
+          "name": "Customer message",
+          "type": "text",
+          "placement": "front",
+          "x": 40,
+          "y": 790,
+          "width": 496,
+          "height": 150,
+          "rotation": 0,
+          "zIndex": 50,
+          "opacity": 1,
+          "visible": true,
+          "text": "{message}",
+          "fontFamily": "Prompt",
+          "fontWeight": 500,
+          "fontSize": 40,
+          "color": "#111111",
+          "align": "center",
+          "lineHeight": 1.35,
+          "autoFit": true
+        }
+      ],
+      "slots": [
+        {
+          "index": 1,
+          "x": 0,
+          "y": 0,
+          "width": 576,
+          "height": 588,
+          "rotation": 0,
+          "zIndex": 1,
+          "focusX": 0.5,
+          "focusY": 0.42,
+          "shape": "rectangle",
+          "copyOf": 1
+        },
+        {
+          "index": 2,
+          "x": 86,
+          "y": 240,
+          "width": 404,
+          "height": 517,
+          "rotation": 0,
+          "zIndex": 2,
           "focusX": 0.5,
           "focusY": 0.42,
           "shape": "rectangle"

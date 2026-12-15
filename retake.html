@@ -160,7 +160,8 @@
                 targets.forEach((target) => {
                     const kx = target.width / t.canvas.width, ky = H / t.canvas.height;
                     t.slots.forEach((slot) => {
-                        const idx = (slot.index - 1) % rawPhotos.length;
+                        if (slot.copyOf) return;   // a copy of a photo (e.g. the background) is retaken with that photo
+                        const idx = (PhotoTemplateEngine.slotPhoto(t, slot) - 1) % rawPhotos.length;
                         const spot = document.createElement('button');
                         spot.type = 'button';
                         spot.className = 'retake-spot';
