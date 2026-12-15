@@ -2397,12 +2397,7 @@ function drawTemplateTheme(ctx, templateName, theme, width, height) {
         ctx.fillStyle = '#6B7280';
         ctx.fillText('02:45 / 03:30 · STEREO HD', width / 2, height - 20 * scale);
     } else {
-        // Classic Y2K / Minimalist
-        ctx.fillStyle = '#0A0A0A';
-        ctx.font = `900 ${Math.max(13, 20 * scale)}px "Inter", "Prompt", sans-serif`;
-        ctx.font = `500 ${Math.max(9, 12 * scale)}px "Inter", monospace`;
-        ctx.fillStyle = '#6B7280';
-        ctx.fillText(new Date().toLocaleDateString('en-CA').replace(/-/g, '.'), width / 2, height - 26 * scale);
+        // Classic / minimalist: nothing drawn (the owner asked for no date stamp under the frames).
     }
     ctx.restore();
 }
