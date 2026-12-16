@@ -2858,7 +2858,7 @@
             Kiosk.receiptQrEnabled = !Kiosk.receiptQrEnabled;
             updateReceiptQrToggle();
             adminAuditLocal('kiosk.receipt_qr_changed', { enabled: Kiosk.receiptQrEnabled });
-            showToast(Kiosk.receiptQrEnabled ? 'พิมพ์ใบ QR ต่อท้ายรูปแล้ว ✓' : 'ปิดใบ QR ต่อท้ายรูปแล้ว (QR แสดงบนจอ)');
+            showToast(Kiosk.receiptQrEnabled ? 'เปิดพิมพ์ใบ QR ต่อท้ายรูปแล้ว ✓' : 'ปิดใบ QR แล้ว พิมพ์แค่รูป (QR แสดงบนจอ)');
         }
 
         function updateReceiptQrToggle() {

@@ -97,8 +97,9 @@ const Kiosk = {
     get studioUrl() { return (localStorage.getItem('kiosk_studio_url') || 'https://photobooth-tau-one.vercel.app/studio').trim().replace(/\/+$/, ''); },
     set studioUrl(v) { localStorage.setItem('kiosk_studio_url', String(v || '').trim()); },
     // Receipt paper: the customer may pick a slip with the download QR printed under the photo (default offered).
-    get receiptQrEnabled() { return localStorage.getItem('kiosk_receipt_qr_enabled') !== 'false'; },
-    set receiptQrEnabled(v) { localStorage.setItem('kiosk_receipt_qr_enabled', v ? 'true' : 'false'); },
+    // The download-QR slip after the photo: off on every kiosk (owner, 2026-12-16: print the photo only); admin can turn it on.
+    get receiptQrEnabled() { return localStorage.getItem('kiosk_receipt_qr_slip') === 'true'; },
+    set receiptQrEnabled(v) { localStorage.setItem('kiosk_receipt_qr_slip', v ? 'true' : 'false'); },
     get gifEnabled() { return localStorage.getItem('kiosk_gif_enabled') !== 'false'; },
     set gifEnabled(v) { localStorage.setItem('kiosk_gif_enabled', v ? 'true' : 'false'); },
     get kioskId() { return localStorage.getItem('kiosk_id') || ''; },
