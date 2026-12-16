@@ -373,8 +373,16 @@
             let banner = null;
             const poll = async () => {
                 if (document.hidden) return;
-                const printerName = (JSON.parse(localStorage.getItem('kiosk_printer_config') || '{}').systemPrinterName) || '';
-                const result = await window.PhotoboothPrinter.printPhoneJobs({ paperMode: Kiosk.paperMode, printerName }).catch(() => null);
+                const printerConfig = JSON.parse(localStorage.getItem('kiosk_printer_config') || '{}');
+                const printerName = printerConfig.systemPrinterName || '';
+                // The same touch-up print.html gives this kiosk's own prints (same defaults), so phone prints are not darker.
+                const saved = JSON.parse(localStorage.getItem('kiosk_print_quality_settings') || '{}');
+                const adjust = {
+                    brightness: typeof saved.brightness === 'number' ? saved.brightness : (printerConfig.defaultBrightness || 116),
+                    contrast: typeof saved.contrast === 'number' ? saved.contrast : (printerConfig.defaultContrast || 108),
+                    sharpness: saved.sharpness || printerConfig.defaultSharpness || 'ultra',
+                };
+                const result = await window.PhotoboothPrinter.printPhoneJobs({ paperMode: Kiosk.paperMode, printerName, adjust }).catch(() => null);
                 if (!result || !result.printed) return;
                 if (typeof markPrinted === 'function') markPrinted(result.printed);
                 if (!banner) {

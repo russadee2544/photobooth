@@ -179,7 +179,8 @@
         }
 
         // One card for a set of sticker frames: the frame page then offers only that set.
-        const STICKER_GROUP_NAMES = { newyear: ['ธีมปีใหม่ 2026', '1 รูป · ติดสติกเกอร์ · แต่งในมือถือได้'] };
+        // [title, details, corner sticker or null]
+        const STICKER_GROUP_NAMES = { newyear: ['ธีมความทรงจำปีนี้', '1 รูป · ติดสติกเกอร์ · แต่งในมือถือได้', 'ธีมใหม่'] };
         function appendStickerGroupCard(key, frames) {
             const first = frames[0];
             const card = document.createElement('button');
@@ -209,13 +210,23 @@
             });
             const label = document.createElement('div');
             label.className = 'layout-card-label';
-            const [name, meta] = STICKER_GROUP_NAMES[key] || ['กรอบติดสติกเกอร์', '1 รูป · ติดสติกเกอร์'];
+            const [name, meta, badge] = STICKER_GROUP_NAMES[key] || ['กรอบติดสติกเกอร์', '1 รูป · ติดสติกเกอร์', null];
             const title = document.createElement('h2');
             title.textContent = name;
             const sub = document.createElement('p');
             sub.textContent = `${meta} · ${frames.length} กรอบ`;
             label.append(title, sub);
             card.append(preview, label);
+            if (badge) {
+                // a sticker stuck on the corner of the card: tells customers this theme is new
+                card.style.position = 'relative';
+                const tag = document.createElement('span');
+                tag.textContent = badge;
+                tag.style.cssText = 'position:absolute;top:10px;right:10px;z-index:2;transform:rotate(8deg);background:#d63a2f;color:#fff;'
+                    + 'font-weight:700;font-size:.85rem;line-height:1;padding:.45rem .75rem;border-radius:999px;border:3px solid #fff;'
+                    + 'box-shadow:0 6px 14px rgba(0,0,0,.22);pointer-events:none;white-space:nowrap';
+                card.appendChild(tag);
+            }
             document.getElementById('layout-grid').appendChild(card);
         }
         function selectStickerGroup(key, first) {

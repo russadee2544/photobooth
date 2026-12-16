@@ -190,9 +190,10 @@ async function runKiosk(config) {
     const dots = RECEIPT_DOTS[opts.paperMode];
     if (!dots) return printViaDriver(opts);
     if (config.printTransport !== 'driver') {
-      if (!slip) return printImageEscPos({ ...opts, dots, lightness: config.printLightness });
+      const tight = config.printTightFeed === true;
+      if (!slip) return printImageEscPos({ ...opts, dots, lightness: config.printLightness, tight });
       const photos = Array.from({ length: Math.max(1, opts.copies || 1) }, () => ({ bytes: opts.bytes, ext: opts.ext }));
-      return printImagesEscPos({ images: [...photos, slip], dots, lightness: config.printLightness, printerName: opts.printerName });
+      return printImagesEscPos({ images: [...photos, slip], dots, lightness: config.printLightness, printerName: opts.printerName, tight });
     }
     const result = await printViaDriver(opts);
     if (slip) {
@@ -229,7 +230,8 @@ async function runKiosk(config) {
         const isPng = bytes.length > 24 && bytes.readUInt32BE(0) === 0x89504e47;
         if (!isPng || bytes.length > 8 * 1024 * 1024) { await internal.phoneDone(job.id, 'failed').catch(() => {}); continue; }
         try {
-          await printImage({ bytes, ext: 'png', printerName: String(a?.printerName || config.printerName || '').slice(0, 200), copies: 1, paperMode });
+          // a.adjust: this kiosk's own print-page settings, so the phone picture comes out as dark as a kiosk print
+          await printImage({ bytes, ext: 'png', printerName: String(a?.printerName || config.printerName || '').slice(0, 200), copies: 1, paperMode, adjust: a?.adjust });
           await internal.phoneDone(job.id, 'printed').catch(() => {});
           printed++;
         } catch (error) {
@@ -264,7 +266,7 @@ async function runKiosk(config) {
       }
       if (!images.length) return { success: false, error: 'invalid_image' };
       try {
-        const result = await printImagesEscPos({ images, dots, lightness: config.printLightness, printerName: String(a.printerName || config.printerName || '').slice(0, 200) });
+        const result = await printImagesEscPos({ images, dots, lightness: config.printLightness, tight: config.printTightFeed === true, printerName: String(a.printerName || config.printerName || '').slice(0, 200) });
         return { success: true, printer: result.printer, slips: images.length };
       } catch (error) {
         noteError(`slip print: ${error instanceof Error ? error.message : 'failed'}`);
@@ -331,7 +333,20 @@ async function runKiosk(config) {
     }
   };
   modeHandlers.getPrintTransport = async () => ({ success: true, transport: config.printTransport === 'driver' ? 'driver' : 'escpos',
-    lightness: Number.isInteger(config.printLightness) ? config.printLightness : 2 });
+    lightness: Number.isInteger(config.printLightness) ? config.printLightness : 2, tightFeed: config.printTightFeed === true });
+  // Blank paper after each receipt: false = feed 4 lines then cut (default), true = cut as soon as the picture reaches the cutter.
+  modeHandlers.setPrintFeed = async (a, ctx) => {
+    if (!isAdmin(ctx?.screen)) return { success: false, error: 'admin_capability_required' };
+    const tight = a?.tight === true;
+    try {
+      const saved = JSON.parse(await readFile(CONFIG_FILE, 'utf8'));
+      await writeFile(CONFIG_FILE, JSON.stringify({ ...saved, printTightFeed: tight }, null, 2));
+      config.printTightFeed = tight;
+      return { success: true, tight };
+    } catch {
+      return { success: false, error: 'config_write_failed' };
+    }
+  };
   // How much lighter receipt photos are printed (ESC/POS only): 0 = as is ... 4 = lightest.
   modeHandlers.setPrintLightness = async (a, ctx) => {
     if (!isAdmin(ctx?.screen)) return { success: false, error: 'admin_capability_required' };

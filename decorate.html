@@ -150,6 +150,8 @@
                 !(template.artboard || []).some((l) => l.type === 'text' && /\{message\}/.test(l.text || '')));
             stage.addEventListener('pointerdown', (e) => { if (e.target === stage || e.target.classList.contains('base')) select(-1); });
             window.addEventListener('resize', fitStage);
+            // The tray and the phone QR arrive after the picture; refit whenever the space for it changes.
+            if (typeof ResizeObserver === 'function') new ResizeObserver(() => fitStage()).observe(document.getElementById('stage-wrap'));
             new IdleTimer(120000, 'home.html').start();
         });
 

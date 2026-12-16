@@ -1,13 +1,13 @@
 {
   "packId": "newyear-80mm",
-  "version": 3,
+  "version": 4,
   "name": "New Year (80mm)",
   "templates": [
     {
       "schemaVersion": 1,
       "templateId": "custom_pack_newyear_80_phototop",
       "layoutId": "1_1x1",
-      "name": "ปีใหม่ · รูปด้านบน",
+      "name": "ความทรงจำปีนี้ · รูปด้านบน",
       "type": "thermal80",
       "orientation": "portrait",
       "enabled": true,
@@ -87,7 +87,7 @@
       "schemaVersion": 1,
       "templateId": "custom_pack_newyear_80_photobottom",
       "layoutId": "1_1x1",
-      "name": "ปีใหม่ · รูปด้านล่าง",
+      "name": "ความทรงจำปีนี้ · รูปด้านล่าง",
       "type": "thermal80",
       "orientation": "portrait",
       "enabled": true,
@@ -167,7 +167,7 @@
       "schemaVersion": 1,
       "templateId": "custom_pack_newyear_80_double",
       "layoutId": "1_3x4",
-      "name": "ปีใหม่ · รูปซ้อน",
+      "name": "ความทรงจำปีนี้ · รูปซ้อน",
       "type": "thermal80",
       "orientation": "portrait",
       "enabled": true,

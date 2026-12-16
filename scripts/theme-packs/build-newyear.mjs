@@ -63,9 +63,9 @@ function template(id, name, layoutId, slots, artboard) {
 }
 
 const templates = [
-  template('phototop', 'ปีใหม่ · รูปด้านบน', '1_1x1', [slot(1, { x: 0, y: 0, width: W, height: H / 2 })], [message(600, 300)]),
-  template('photobottom', 'ปีใหม่ · รูปด้านล่าง', '1_1x1', [slot(1, { x: 0, y: H / 2, width: W, height: H / 2 })], [message(110, 330)]),
-  template('double', 'ปีใหม่ · รูปซ้อน', '1_3x4', [
+  template('phototop', 'ความทรงจำปีนี้ · รูปด้านบน', '1_1x1', [slot(1, { x: 0, y: 0, width: W, height: H / 2 })], [message(600, 300)]),
+  template('photobottom', 'ความทรงจำปีนี้ · รูปด้านล่าง', '1_1x1', [slot(1, { x: 0, y: H / 2, width: W, height: H / 2 })], [message(110, 330)]),
+  template('double', 'ความทรงจำปีนี้ · รูปซ้อน', '1_3x4', [
     slot(1, BACK, { zIndex: 1, copyOf: 1 }),
     slot(2, FRONT, { zIndex: 2 }),
   ], [
@@ -75,5 +75,5 @@ const templates = [
   ]),
 ];
 writeFileSync(join(root, 'public', 'theme-packs', 'newyear-80mm.json'),
-  JSON.stringify({ packId: 'newyear-80mm', version: 3, name: 'New Year (80mm)', templates }, null, 2) + '\n');
+  JSON.stringify({ packId: 'newyear-80mm', version: 4, name: 'New Year (80mm)', templates }, null, 2) + '\n');
 console.log('new year:', templates.map((t) => `${t.name} ${t.canvas.width}x${t.canvas.height}`).join(' | '));

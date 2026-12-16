@@ -522,6 +522,12 @@
                             <option value="6">สว่างที่สุด</option>
                         </select>
                         <span>ใช้กับการส่งตรง ESC/POS · ค่า Contrast/Brightness ในไดรเวอร์ Windows จะไม่มีผลกับโหมดนี้</span>
+                        <span class="font-semibold text-gray-800 mt-2">กระดาษว่างก่อนตัด</span>
+                        <select id="print-feed" onchange="onPrintFeedChanged()" class="w-full bg-white border border-gray-300 rounded-lg p-2 text-sm text-gray-900">
+                            <option value="normal">ปกติ (เลื่อนกระดาษ 4 บรรทัดแล้วตัด)</option>
+                            <option value="tight">น้อยที่สุด (ตัดทันทีที่รูปถึงใบมีด)</option>
+                        </select>
+                        <span>ขอบล่างแทบไม่เหลือ · ขอบบนที่เหลือคือระยะระหว่างหัวพิมพ์กับใบมีดของเครื่อง ถ้าตัดโดนรูปให้กลับเป็นแบบปกติ</span>
                     </label>
                 </div>
             </div>
@@ -2207,6 +2213,7 @@
                 var r = await window.PhotoboothDevice.getPrintTransport();
                 document.getElementById('print-transport').value = r && r.transport === 'driver' ? 'driver' : 'escpos';
                 document.getElementById('print-lightness').value = String(r && Number.isInteger(r.lightness) ? r.lightness : 2);
+                document.getElementById('print-feed').value = r && r.tightFeed ? 'tight' : 'normal';
                 row.classList.remove('hidden');
             } catch (_) { /* older kiosk program */ }
         }
@@ -2215,6 +2222,13 @@
             if (typeof window.PhotoboothDevice.setPrintLightness !== 'function') { showToast('โปรแกรมตู้ยังไม่รองรับ กรุณาอัปเดต'); return; }
             var r = await window.PhotoboothDevice.setPrintLightness({ lightness: Number(select.value) });
             showToast(r && r.success ? 'บันทึกความสว่างแล้ว: ' + select.options[select.selectedIndex].text
+                : 'บันทึกไม่สำเร็จ: ' + ((r && r.error === 'admin_capability_required') ? 'กรุณาใส่ PIN ใหม่' : ((r && r.error) || '')));
+        }
+        async function onPrintFeedChanged() {
+            var select = document.getElementById('print-feed');
+            if (typeof window.PhotoboothDevice.setPrintFeed !== 'function') { showToast('โปรแกรมตู้ยังไม่รองรับ กรุณาอัปเดต'); return; }
+            var r = await window.PhotoboothDevice.setPrintFeed({ tight: select.value === 'tight' });
+            showToast(r && r.success ? 'บันทึกแล้ว: ' + select.options[select.selectedIndex].text
                 : 'บันทึกไม่สำเร็จ: ' + ((r && r.error === 'admin_capability_required') ? 'กรุณาใส่ PIN ใหม่' : ((r && r.error) || '')));
         }
         async function onPrintTransportChanged() {

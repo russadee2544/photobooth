@@ -128,6 +128,10 @@ if (-not $target) {
 }
 if (-not $target) { exit 2 }
 if ($env:PB_GAMMA) { [EscPosRaw]::Gamma = [double]::Parse($env:PB_GAMMA, [Globalization.CultureInfo]::InvariantCulture) }
+if ($env:PB_BRIGHT) { [EscPosRaw]::Brightness = [double]::Parse($env:PB_BRIGHT, [Globalization.CultureInfo]::InvariantCulture) }
+if ($env:PB_CONTRAST) { [EscPosRaw]::Contrast = [double]::Parse($env:PB_CONTRAST, [Globalization.CultureInfo]::InvariantCulture) }
+if ($env:PB_SHARPEN) { [EscPosRaw]::Sharpen = [int]$env:PB_SHARPEN }
+if ($env:PB_TIGHT -eq '1') { [EscPosRaw]::Tight = $true }
 try { $payload = [EscPosRaw]::Build($env:PB_FILE, [int]$env:PB_DOTS, [int]$env:PB_COPIES, $true) } catch { exit 2 }
 $code = [EscPosRaw]::Send($target, $payload)
 if ($code -eq 0) { Write-Output "PRINT_SUCCESS:$target" }
@@ -139,12 +143,26 @@ export const RECEIPT_DOTS = { thermal58: 384, thermal80: 576, thermal100: 832 };
 export const RECEIPT_LIGHTNESS = [1, 0.85, 0.72, 0.6, 0.5, 0.42, 0.35];
 const gammaOf = (level) => String(RECEIPT_LIGHTNESS[Number.isInteger(level) ? level : 2] ?? 0.72);
 
-export async function printImageEscPos({ bytes, ext = 'png', printerName = '', copies = 1, dots = 576, lightness }) {
+// Touch-up for pictures that skipped the kiosk's print page (phone prints): the kiosk's own print settings.
+// brightness 70-140, contrast 80-160 (100 = as is), sharpness 'normal' | 'sharp' | 'ultra'. Anything else is ignored.
+export function touchUpEnv(adjust) {
+  if (!adjust || typeof adjust !== 'object') return {};
+  const num = (v, lo, hi) => (Number.isFinite(Number(v)) ? String(Math.max(lo, Math.min(hi, Math.round(Number(v))))) : '');
+  const env = {};
+  const b = num(adjust.brightness, 70, 140), c = num(adjust.contrast, 80, 160);
+  if (b) env.PB_BRIGHT = b;
+  if (c) env.PB_CONTRAST = c;
+  const sharpen = { normal: 0, sharp: 1, ultra: 2 }[adjust.sharpness];
+  if (sharpen !== undefined) env.PB_SHARPEN = String(sharpen);
+  return env;
+}
+
+export async function printImageEscPos({ bytes, ext = 'png', printerName = '', copies = 1, dots = 576, lightness, adjust, tight = false }) {
   const file = join(tmpdir(), `pb_print_${randomUUID()}.${ext}`);
   await writeFile(file, bytes);
   try {
     const { code, stdout } = await runPowerShell(ESCPOS_SCRIPT,
-      { PB_CS: ESCPOS_CS, PB_FILE: file, PB_PRINTER: printerName, PB_COPIES: String(copies), PB_DOTS: String(dots), PB_GAMMA: gammaOf(lightness) }, PRINT_TIMEOUT_MS);
+      { PB_CS: ESCPOS_CS, PB_FILE: file, PB_PRINTER: printerName, PB_COPIES: String(copies), PB_DOTS: String(dots), PB_GAMMA: gammaOf(lightness), PB_TIGHT: tight ? '1' : '', ...touchUpEnv(adjust) }, PRINT_TIMEOUT_MS);
     const match = stdout.match(/PRINT_SUCCESS:(.+)/);
     if (code === 0 && match) return { spooled: true, printer: match[1].trim() };
     const err = new Error(code === 2 ? 'printer_unavailable' : 'print_unconfirmed');
@@ -158,7 +176,7 @@ export async function printImageEscPos({ bytes, ext = 'png', printerName = '', c
 // Several slips in one print job, each one cut (redeem code slips).
 const ESCPOS_MANY_SCRIPT = ESCPOS_SCRIPT.replace('[EscPosRaw]::Build($env:PB_FILE, [int]$env:PB_DOTS, [int]$env:PB_COPIES, $true)',
   '[EscPosRaw]::BuildMany($env:PB_FILES, [int]$env:PB_DOTS, $true)');
-export async function printImagesEscPos({ images, printerName = '', dots = 576, lightness }) {
+export async function printImagesEscPos({ images, printerName = '', dots = 576, lightness, tight = false }) {
   const files = [];
   try {
     for (const image of images) {
@@ -167,7 +185,7 @@ export async function printImagesEscPos({ images, printerName = '', dots = 576, 
       files.push(file);
     }
     const { code, stdout } = await runPowerShell(ESCPOS_MANY_SCRIPT,
-      { PB_CS: ESCPOS_CS, PB_FILES: files.join('|'), PB_PRINTER: printerName, PB_DOTS: String(dots), PB_GAMMA: gammaOf(lightness) }, PRINT_TIMEOUT_MS);
+      { PB_CS: ESCPOS_CS, PB_FILES: files.join('|'), PB_PRINTER: printerName, PB_DOTS: String(dots), PB_GAMMA: gammaOf(lightness), PB_TIGHT: tight ? '1' : '' }, PRINT_TIMEOUT_MS);
     const match = stdout.match(/PRINT_SUCCESS:(.+)/);
     if (code === 0 && match) return { spooled: true, printer: match[1].trim() };
     const err = new Error(code === 2 ? 'printer_unavailable' : 'print_unconfirmed');

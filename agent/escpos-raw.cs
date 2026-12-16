@@ -29,6 +29,13 @@ public static class EscPosRaw
     // by this curve first (1 = as is, lower = lighter mid-tones; whites and blacks stay put).
     public static double Gamma = 0.72;
 
+    // Pictures that did not pass through the kiosk's print page (phone prints) get the same touch-up the
+    // page gives its own prints: sharpen (0 none, 1 sharp, 2 ultra), then brightness/contrast (100 = as is).
+    public static int Sharpen = 0;
+    public static double Brightness = 100, Contrast = 100;
+    // Tight = feed only to the cutter and cut there (GS V 66 0), so almost no blank paper after the picture.
+    public static bool Tight = false;
+
     // Image -> ESC/POS bytes for `copies` slips, `dots` wide (58 mm: 384, 80 mm: 576).
     public static byte[] Build(string imageFile, int dots, int copies, bool cut)
     {
@@ -66,8 +73,15 @@ public static class EscPosRaw
                         if (black[x, y0 + y]) data[y * bytesPerLine + (x >> 3)] |= (byte)(0x80 >> (x & 7));
                 outp.Write(data, 0, data.Length);
             }
-            outp.Write(new byte[] { 0x1B, 0x64, 0x04 }, 0, 3);           // feed 4 lines past the cutter
-            if (cut) outp.Write(new byte[] { 0x1D, 0x56, 0x42, 0x00 }, 0, 4);  // partial cut
+            if (Tight && cut)
+            {
+                outp.Write(new byte[] { 0x1D, 0x56, 0x42, 0x00 }, 0, 4);  // feed just to the cutter, then partial cut
+            }
+            else
+            {
+                outp.Write(new byte[] { 0x1B, 0x64, 0x04 }, 0, 3);           // feed 4 lines past the cutter
+                if (cut) outp.Write(new byte[] { 0x1D, 0x56, 0x42, 0x00 }, 0, 4);  // partial cut
+            }
         }
         return outp.ToArray();
     }
@@ -85,6 +99,26 @@ public static class EscPosRaw
         return all.ToArray();
     }
 
+    // 3x3 sharpen on 24-bit BGR rows (the same kernels as print.html); edges stay as they are.
+    static byte[] SharpenRgb(byte[] src, int w, int h, int stride, int level)
+    {
+        double[] k = level >= 2
+            ? new double[] { -0.2, -0.4, -0.2, -0.4, 3.4, -0.4, -0.2, -0.4, -0.2 }
+            : new double[] { 0, -0.35, 0, -0.35, 2.4, -0.35, 0, -0.35, 0 };
+        var dst = (byte[])src.Clone();
+        for (int y = 1; y < h - 1; y++)
+            for (int x = 1; x < w - 1; x++)
+                for (int c = 0; c < 3; c++)
+                {
+                    double sum = 0;
+                    for (int ky = -1; ky <= 1; ky++)
+                        for (int kx = -1; kx <= 1; kx++)
+                            sum += k[(ky + 1) * 3 + (kx + 1)] * src[(y + ky) * stride + (x + kx) * 3 + c];
+                    dst[y * stride + x * 3 + c] = (byte)Math.Max(0, Math.Min(255, Math.Round(sum)));
+                }
+        return dst;
+    }
+
     static bool[,] Dither(Bitmap bmp)
     {
         int w = bmp.Width, h = bmp.Height;
@@ -93,11 +127,23 @@ public static class EscPosRaw
         var bytes = new byte[data.Stride * h];
         Marshal.Copy(data.Scan0, bytes, 0, bytes.Length);
         bmp.UnlockBits(data);
+        if (Sharpen > 0) bytes = SharpenRgb(bytes, w, h, data.Stride, Sharpen);
+        bool adjust = Math.Abs(Brightness - 100) > 0.01 || Math.Abs(Contrast - 100) > 0.01;
+        // Same formulas as print.html (renderEnhancedPrintImage), so a phone print matches a kiosk print.
+        double bOffset = (Brightness - 100) * 1.5, cVal = (Contrast - 100) * 1.8;
+        double cFactor = (259 * (cVal + 255)) / (255 * (259 - cVal));
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
                 int i = y * data.Stride + x * 3;
-                gray[y * w + x] = bytes[i + 2] * 0.299f + bytes[i + 1] * 0.587f + bytes[i] * 0.114f;
+                double r = bytes[i + 2], g = bytes[i + 1], b = bytes[i];
+                if (adjust)
+                {
+                    r = cFactor * (r - 128) + 128 + bOffset;
+                    g = cFactor * (g - 128) + 128 + bOffset;
+                    b = cFactor * (b - 128) + 128 + bOffset;
+                }
+                gray[y * w + x] = (float)Math.Max(0, Math.Min(255, r * 0.299 + g * 0.587 + b * 0.114));
             }
         if (Gamma > 0 && Math.Abs(Gamma - 1) > 0.001)
         {

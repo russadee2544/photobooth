@@ -125,6 +125,8 @@ class Kiosk(private val context: Context, private val onConfigured: () -> Unit) 
                     else -> obj("success" to true, "transport" to "escpos")
                 }
             },
+            // Cutting right after the picture (less blank paper) is set in the Windows kiosk program only for now.
+            "setPrintFeed" to h { _ -> if (!api.isAdmin()) adminRequired else obj("success" to false, "error" to "Android ยังไม่รองรับการตั้งขอบกระดาษ") },
             "getPrintTransport" to h { _ -> obj("success" to true, "transport" to "escpos", "lightness" to config.printLightness) },
             // How much lighter receipt photos are printed: 0 = as is ... 6 = lightest.
             "setPrintLightness" to h { a ->
