@@ -203,8 +203,50 @@ async function runKiosk(config) {
   };
   const printService = createPrintService({ internal, journal, printImage, printerName: config.printerName || '' });
 
+  // Phone prints (sticker frames): the picture comes from the server's queue for this kiosk, never from the
+  // page, so a page cannot print an arbitrary image this way. The welcome page calls it while the kiosk is idle.
+  let phoneBusy = false;
+  const storagePrefix = `${String(config.supabaseUrl || '').replace(/\/+$/, '')}/storage/v1/object/public/`;
+  async function printPhoneJobs(a) {
+    if (phoneBusy) return { printed: 0, busy: true };
+    phoneBusy = true;
+    let printed = 0;
+    try {
+      const paperMode = Object.hasOwn(RECEIPT_DOTS, String(a?.paperMode || '')) ? String(a.paperMode) : 'thermal80';
+      for (let i = 0; i < 3; i++) {
+        const reply = await internal.phoneNext().catch(() => null);
+        const job = reply?.job;
+        if (!job || !/^[0-9a-f-]{36}$/i.test(String(job.id)) || typeof job.url !== 'string' || !job.url.startsWith(storagePrefix)) break;
+        let bytes;
+        try {
+          const res = await fetch(job.url);
+          if (!res.ok) throw new Error(`http_${res.status}`);
+          bytes = Buffer.from(await res.arrayBuffer());
+        } catch {
+          await internal.phoneDone(job.id, 'retry').catch(() => {});
+          break;
+        }
+        const isPng = bytes.length > 24 && bytes.readUInt32BE(0) === 0x89504e47;
+        if (!isPng || bytes.length > 8 * 1024 * 1024) { await internal.phoneDone(job.id, 'failed').catch(() => {}); continue; }
+        try {
+          await printImage({ bytes, ext: 'png', printerName: String(a?.printerName || config.printerName || '').slice(0, 200), copies: 1, paperMode });
+          await internal.phoneDone(job.id, 'printed').catch(() => {});
+          printed++;
+        } catch (error) {
+          noteError(`phone print: ${error?.message || 'failed'}`);
+          await internal.phoneDone(job.id, error?.notPrinted ? 'retry' : 'failed').catch(() => {});
+          break;
+        }
+      }
+    } finally {
+      phoneBusy = false;
+    }
+    return { printed };
+  }
+
   // Only the page-facing PhotoboothPrinter surface; start/report stay internal.
   const printerHandlers = {
+    printPhoneJobs: (a) => printPhoneJobs(a),
     printAuthorizedPass: async (a, ctx) => {
       const result = await printService.printAuthorizedPass(a);
       if (result && result.status !== 'completed') noteError(`print ${result.status}${result.error ? ': ' + result.error : ''}`);
@@ -411,7 +453,7 @@ async function runKiosk(config) {
       let payload;
       try { payload = JSON.parse(await readBody(req, 30 * 1024 * 1024) || '{}'); } catch { return json(res, 400, { error: 'invalid_json' }); }
       // Background calls from the welcome page are not a customer using the kiosk (keeps updates possible).
-      if (!['reportPageStatus', 'themeLatest', 'themeFetch'].includes(payload.method)) activity.at = Date.now();
+      if (!['reportPageStatus', 'themeLatest', 'themeFetch', 'printPhoneJobs'].includes(payload.method)) activity.at = Date.now();
       const handler = Object.hasOwn(handlers, payload.method) ? handlers[payload.method] : null;
       if (!handler) return json(res, 400, { error: 'unknown_method' });
       try { return json(res, 200, await handler(payload.args || {}, { screen })); } catch { return json(res, 200, { error: 'agent_error' }); }

@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="th" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>PHOTO BOOTH — Stickers</title>
+    <link rel="stylesheet" href="shared.css">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="MEMORIES">
+    <meta name="theme-color" content="#0A0A0A">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+    <link rel="manifest" href="/manifest.json">
+    <style>
+        /* The picture as it will print, with the customer's stickers on top (positions in % of the picture). */
+        #stage { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; }
+        #stage > img.base { display: block; width: 100%; height: 100%; pointer-events: none; background: #fff; box-shadow: 0 20px 40px rgba(0,0,0,.18); }
+        .stk { position: absolute; touch-action: none; cursor: move; }
+        .stk img { width: 100%; height: 100%; display: block; pointer-events: none; -webkit-user-drag: none; }
+        .stk.sel { outline: 2px dashed #111827; outline-offset: 2px; }
+        .stk .h { display: none; position: absolute; width: 44px; height: 44px; border-radius: 999px; align-items: center; justify-content: center;
+            background: #111827; color: #fff; box-shadow: 0 4px 10px rgba(0,0,0,.3); touch-action: none; }
+        .stk.sel .h { display: flex; }
+        .stk .h.del { left: -22px; top: -22px; background: #dc2626; }
+        .stk .h.turn { right: -22px; bottom: -22px; cursor: nwse-resize; }
+        .stk .h .material-symbols-outlined { font-size: 22px; pointer-events: none; }
+        /* Sticker tray */
+        .tray-tab { padding: .45rem 1rem; border-radius: 999px; font-weight: 700; font-size: .9rem; color: #4b5563; background: #fff; border: 1px solid #e5e7eb; white-space: nowrap; }
+        .tray-tab.on { background: #111827; color: #fff; border-color: #111827; }
+        .tray-item { flex: 0 0 auto; width: 92px; height: 92px; border-radius: 1rem; background: #fff; border: 1px solid #e5e7eb; padding: 8px;
+            display: flex; align-items: center; justify-content: center; transition: transform .12s; }
+        .tray-item:active { transform: scale(.94); }
+        .tray-item.wide { width: 168px; }
+        .tray-item img { max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; }
+        /* Page layout in plain CSS (the shared stylesheet is prebuilt, so new utility classes would not exist). */
+        body.decorate { height: 100vh; height: 100dvh; }
+        #decor-main { flex: 1 1 auto; min-height: 0; width: 100%; max-width: 72rem; margin: 0 auto; padding: 5rem 1rem 1rem;
+            display: flex; flex-direction: column; gap: 1.25rem; }
+        #pic { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: .5rem; }
+        #stage-wrap { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
+        #panel { flex: 0 0 auto; min-width: 0; display: flex; flex-direction: column; gap: .75rem; }
+        #tray { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .25rem; }
+        #panel-actions { display: flex; gap: .5rem; }
+        #panel-actions .grow2 { flex: 2 1 0; }
+        #panel-actions .grow1 { flex: 1 1 0; }
+        #btn-phone { width: 100%; justify-content: center; gap: .5rem; }
+        #btn-phone[hidden], #phone-sheet[hidden] { display: none !important; }
+        /* Carry-to-phone sheet */
+        #phone-sheet { position: fixed; inset: 0; z-index: 60; background: rgba(15,15,15,.55); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+        #phone-sheet .card { background: #fff; border-radius: 1.5rem; padding: 1.5rem; max-width: 26rem; width: 100%; text-align: center; box-shadow: 0 30px 60px rgba(0,0,0,.3); }
+        #phone-qr { width: 15rem; height: 15rem; margin: .75rem auto; display: flex; align-items: center; justify-content: center; }
+        #phone-qr img, #phone-qr canvas { width: 100%; height: auto; }
+        @media (min-width: 900px) {
+            #decor-main { flex-direction: row; padding-left: 2rem; padding-right: 2rem; }
+            #panel { flex: 0 0 360px; min-height: 0; }
+            #tray { flex-wrap: wrap; overflow-x: hidden; overflow-y: auto; align-content: flex-start; flex: 1 1 auto; min-height: 0; }
+            #panel-actions { margin-top: auto; }
+        }
+    </style>
+</head>
+<body class="decorate bg-gray-50 text-gray-900 font-sans overflow-hidden relative flex flex-col">
+
+    <header class="kiosk-header">
+        <button onclick="goBack()" class="flex items-center gap-2 text-gray-500 hover:text-gray-900 transition-colors">
+            <span class="material-symbols-outlined">arrow_back</span>
+            <span class="font-medium text-sm tracking-wide" data-i18n="btn_back">BACK</span>
+        </button>
+        <div class="kiosk-brand tracking-widest text-sm" data-i18n="brand">MEMORIES</div>
+        <div class="w-20"></div>
+    </header>
+
+    <main id="decor-main" class="fade-up-enter">
+        <!-- Picture -->
+        <section id="pic">
+            <div id="stage-wrap">
+                <div id="stage" class="hidden">
+                    <img class="base" id="base-img" alt="">
+                </div>
+                <div id="loading" class="flex items-center gap-3 text-gray-500 text-sm">
+                    <div class="spinner border-gray-300 w-5 h-5 border-2"></div><span>กำลังเตรียมรูป…</span>
+                </div>
+            </div>
+            <p class="text-xs md:text-sm text-gray-500 text-center">แตะสติกเกอร์เพื่อเลือก · ลากเพื่อย้าย · ปุ่มมุมขวาล่างเพื่อหมุน/ย่อขยาย</p>
+        </section>
+
+        <!-- Stickers -->
+        <section id="panel">
+            <div>
+                <h1 class="text-xl md:text-2xl font-bold tracking-tight">ตกแต่งด้วยสติกเกอร์</h1>
+                <p id="message-hint" class="hidden text-xs md:text-sm text-gray-500 mt-1">อยากพิมพ์ข้อความเอง กด "แต่งต่อในมือถือ" หรือเขียนด้วยปากกาหลังพิมพ์ก็ได้</p>
+            </div>
+            <div id="tray-tabs" class="flex gap-2 overflow-x-auto no-scrollbar"></div>
+            <div id="tray" class="no-scrollbar"></div>
+            <p id="tray-empty" class="hidden text-sm text-gray-500">ยังไม่มีสติกเกอร์สำหรับธีมนี้</p>
+            <button type="button" id="btn-phone" onclick="carryToPhone()" class="btn-modern btn-secondary text-sm px-4 py-3" hidden>
+                <span class="material-symbols-outlined text-base">smartphone</span><span>แต่งต่อ · พิมพ์ข้อความในมือถือ</span>
+            </button>
+            <div id="panel-actions">
+                <button type="button" onclick="clearAll()" class="btn-modern btn-secondary text-sm px-4 py-3 grow1">ล้างสติกเกอร์</button>
+                <button type="button" id="btn-continue" onclick="saveAndContinue()" class="btn-modern btn-primary text-base px-6 py-3 grow2 group">
+                    ถัดไป <span class="material-symbols-outlined ml-2 text-sm group-hover:translate-x-1 transition-transform">east</span>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Carried to the phone: QR for the phone page, then the kiosk goes back to the welcome screen -->
+    <div id="phone-sheet" hidden>
+        <div class="card">
+            <h2 class="text-xl font-bold">สแกนเพื่อแต่งต่อในมือถือ</h2>
+            <div id="phone-qr"></div>
+            <p class="text-sm text-gray-600 leading-relaxed">ติดสติกเกอร์ พิมพ์ข้อความเอง แล้วกด <b>สั่งพิมพ์ที่ตู้</b><br>ตู้จะพิมพ์ให้ฟรี 1 ใบเมื่อว่าง · ลิงก์ใช้ได้ 30 นาที</p>
+            <button type="button" onclick="leaveForPhone()" class="btn-modern btn-primary text-base px-6 py-3 mt-4 w-full">เสร็จแล้ว กลับหน้าแรก</button>
+            <p id="phone-count" class="text-xs text-gray-400 mt-2"></p>
+        </div>
+    </div>
+
+    <script src="qrcode.min.js"></script>
+    <script src="template-engine.js?v=2.4"></script>
+    <script src="shared.js?v=3.5"></script>
+    <script>
+        // Customer stickers on templates with `decorate` (see withCustomerDecor in shared.js).
+        // Positions are kept in template canvas units, so the print and the phone studio match the screen.
+        const MAX_STICKERS = 30;
+        let template = null;       // normalized template
+        let stickers = [];         // { url, x, y, width, height, rotation }
+        let selected = -1;
+        let activeGesture = false;  // a second finger joins the running gesture instead of starting one
+        const stage = document.getElementById('stage');
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            template = TemplateCatalog.current(Session.layout);
+            if (!template || !template.decorate) { window.location.replace('processing.html'); return; }
+            const previous = Session.get('decor');
+            if (previous && previous.templateId === template.templateId && Array.isArray(previous.stickers)) {
+                stickers = previous.stickers.slice(0, MAX_STICKERS);
+            }
+            await renderBase();
+            await loadTray(template.decorate.stickers);
+            document.getElementById('btn-phone').hidden = !phoneAvailable();
+            document.getElementById('message-hint').classList.toggle('hidden',
+                !(template.artboard || []).some((l) => l.type === 'text' && /\{message\}/.test(l.text || '')));
+            stage.addEventListener('pointerdown', (e) => { if (e.target === stage || e.target.classList.contains('base')) select(-1); });
+            window.addEventListener('resize', fitStage);
+            new IdleTimer(120000, 'home.html').start();
+        });
+
+        let basePhotos = [];
+        async function renderBase() {
+            let photos = (await SessionAsync.get('raw_photos')) || Session.photos || [];
+            if (!photos.length) { window.location.href = 'capture.html'; return; }
+            const filter = Session.filter || 'original';
+            if (filter !== 'original' && typeof applyPhotosFilter === 'function') {
+                try { photos = await applyPhotosFilter(photos, filter); } catch (_) {}
+            }
+            // The base picture is drawn without the stickers (they live on the stage), then the saved ones go back.
+            basePhotos = photos;
+            const canvas = await composeWithoutStickers(720);
+            document.getElementById('base-img').src = canvas.toDataURL('image/jpeg', 0.88);
+            document.getElementById('loading').classList.add('hidden');
+            stage.classList.remove('hidden');
+            fitStage();
+            drawStickers();
+        }
+
+        async function composeWithoutStickers(width) {
+            const saved = Session.get('decor');
+            Session.set('decor', null);
+            try { return await composePhotoByMode(basePhotos, Session.template || 'light', width, null, Session.layout, null); }
+            finally { Session.set('decor', saved); }
+        }
+
+        // ---- carry to the phone (sticker frames): QR, 30 minutes, one free print back on this kiosk ----------
+        const PHONE_FN = `${SUPABASE_URL}/functions/v1/phone-print`;
+        function phoneSite() {
+            try { return new URL(Kiosk.studioUrl).origin; } catch (_) { return 'https://photobooth-tau-one.vercel.app'; }
+        }
+        function phoneAvailable() {
+            return Kiosk.qrEnabled && typeof window.PhotoboothDevice?.createPhoneHandoff === 'function'
+                && typeof window.PhotoboothPrinter?.printPhoneJobs === 'function';
+        }
+        const postPhone = (token, kind, body, type) => fetch(PHONE_FN, { method: 'POST',
+            headers: { 'content-type': type, 'x-phone-token': token, 'x-phone-kind': kind }, body }).then((r) => r.ok);
+        let phoneTimer = null;
+        async function carryToPhone() {
+            const button = document.getElementById('btn-phone');
+            const label = button.lastElementChild;
+            const idle = label.textContent;
+            button.disabled = true;
+            label.textContent = 'กำลังเตรียมรูป…';
+            try {
+                save();
+                const handoff = await window.PhotoboothDevice.createPhoneHandoff({ templateId: template.templateId });
+                if (!handoff || !/^[0-9a-f]{64}$/.test(handoff.token || '')) throw new Error(handoff?.error || 'handoff_failed');
+                const canvas = await composeWithoutStickers(864);
+                const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.92));
+                const decor = { canvas: { width: template.canvas.width, height: template.canvas.height }, stickers, stickerSet: template.decorate.stickers };
+                if (!(await postPhone(handoff.token, 'base', blob, 'image/jpeg'))) throw new Error('base_failed');
+                if (!(await postPhone(handoff.token, 'decor', JSON.stringify(decor), 'application/json'))) throw new Error('decor_failed');
+                showPhoneSheet(`${phoneSite()}/phone/#${handoff.token}`);
+            } catch (error) {
+                console.warn('Carry to phone failed:', error);
+                label.textContent = 'ส่งไปมือถือไม่สำเร็จ ลองอีกครั้ง';
+                setTimeout(() => { label.textContent = idle; button.disabled = false; }, 2500);
+                return;
+            }
+            label.textContent = idle;
+            button.disabled = false;
+        }
+        function showPhoneSheet(link) {
+            const box = document.getElementById('phone-qr');
+            box.innerHTML = '';
+            new QRCode(box, { text: link, width: 240, height: 240, colorDark: '#000000', colorLight: '#FFFFFF', correctLevel: QRCode.CorrectLevel.M });
+            document.getElementById('phone-sheet').hidden = false;
+            let seconds = 90;
+            const count = document.getElementById('phone-count');
+            count.textContent = `กลับหน้าแรกอัตโนมัติใน ${seconds} วินาที`;
+            clearInterval(phoneTimer);
+            phoneTimer = setInterval(() => {
+                seconds -= 1;
+                count.textContent = `กลับหน้าแรกอัตโนมัติใน ${seconds} วินาที`;
+                if (seconds <= 0) leaveForPhone();
+            }, 1000);
+        }
+        async function leaveForPhone() {
+            clearInterval(phoneTimer);
+            await closePrintPassAndClearCustomer().catch(() => {});
+            window.location.href = 'home.html';
+        }
+
+        function fitStage() {
+            const wrap = document.getElementById('stage-wrap');
+            const ratio = template.canvas.width / template.canvas.height;
+            const maxW = wrap.clientWidth, maxH = wrap.clientHeight;
+            const w = Math.min(maxW, maxH * ratio);
+            stage.style.width = w + 'px';
+            stage.style.height = (w / ratio) + 'px';
+        }
+
+        // ---- tray ---------------------------------------------------------------------------------
+        let traySet = null;
+        async function loadTray(setId) {
+            try {
+                const res = await fetch(`/stickers/${setId}/stickers.json`, { cache: 'no-cache' });
+                traySet = res.ok ? await res.json() : null;
+            } catch (_) { traySet = null; }
+            const groups = (traySet && Array.isArray(traySet.groups)) ? traySet.groups.filter((g) => g && Array.isArray(g.items) && g.items.length) : [];
+            if (!groups.length) { document.getElementById('tray-empty').classList.remove('hidden'); return; }
+            const tabs = document.getElementById('tray-tabs');
+            tabs.replaceChildren(...groups.map((g, i) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'tray-tab' + (i === 0 ? ' on' : '');
+                b.textContent = g.label || g.id;
+                b.onclick = () => { tabs.querySelectorAll('.tray-tab').forEach((t) => t.classList.toggle('on', t === b)); showGroup(setId, g); };
+                return b;
+            }));
+            showGroup(setId, groups[0]);
+        }
+        function showGroup(setId, group) {
+            const tray = document.getElementById('tray');
+            tray.replaceChildren(...group.items.map((item) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'tray-item' + ((item.w || 1) / (item.h || 1) > 1.6 ? ' wide' : '');
+                const img = document.createElement('img');
+                img.src = `/stickers/${setId}/${item.file}`;
+                img.alt = item.label || '';
+                b.appendChild(img);
+                b.onclick = () => addSticker(`/stickers/${setId}/${item.file}`, item.w || 1, item.h || 1, item.size);
+                return b;
+            }));
+        }
+
+        function addSticker(url, w, h, size) {
+            if (stickers.length >= MAX_STICKERS) return;
+            const W = template.canvas.width, H = template.canvas.height;
+            const width = W * Math.min(0.9, Math.max(0.1, Number(size) || 0.38));
+            const height = width * (h / w);
+            const n = stickers.length % 5;          // new ones step a little so they do not hide each other
+            stickers.push({ url, x: (W - width) / 2 + n * W * 0.03, y: (H - height) / 2 - H * 0.08 + n * H * 0.03, width, height, rotation: 0 });
+            selected = stickers.length - 1;
+            drawStickers();
+            save();
+        }
+
+        function clearAll() { stickers = []; selected = -1; drawStickers(); save(); }
+
+        // ---- stage --------------------------------------------------------------------------------
+        function drawStickers() {
+            stage.querySelectorAll('.stk').forEach((el) => el.remove());
+            const W = template.canvas.width, H = template.canvas.height;
+            stickers.forEach((s, i) => {
+                const el = document.createElement('div');
+                el.className = 'stk' + (i === selected ? ' sel' : '');
+                el.style.left = (s.x / W * 100) + '%';
+                el.style.top = (s.y / H * 100) + '%';
+                el.style.width = (s.width / W * 100) + '%';
+                el.style.height = (s.height / H * 100) + '%';
+                el.style.transform = `rotate(${s.rotation || 0}deg)`;
+                el.style.zIndex = String(10 + i);
+                const img = document.createElement('img');
+                img.src = s.url;
+                img.alt = '';
+                el.appendChild(img);
+                const del = handle('del', 'close');
+                del.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); removeSticker(i); });
+                const turn = handle('turn', 'open_in_full');
+                turn.addEventListener('pointerdown', (e) => startTurn(e, i));
+                el.append(del, turn);
+                el.addEventListener('pointerdown', (e) => startMove(e, i, el));
+                stage.appendChild(el);
+            });
+        }
+        function handle(kind, icon) {
+            const h = document.createElement('div');
+            h.className = 'h ' + kind;
+            h.innerHTML = `<span class="material-symbols-outlined">${icon}</span>`;
+            return h;
+        }
+        function select(i) {
+            if (selected === i) return;
+            selected = i;
+            stage.querySelectorAll('.stk').forEach((el, j) => el.classList.toggle('sel', j === i));
+        }
+        function removeSticker(i) { stickers.splice(i, 1); selected = -1; drawStickers(); save(); }
+
+        // Canvas units per screen pixel.
+        const unit = () => template.canvas.width / stage.getBoundingClientRect().width;
+
+        // One finger moves; two fingers pinch to scale and turn.
+        function startMove(e, i, el) {
+            if (e.target.closest('.h') || activeGesture) return;
+            e.preventDefault();
+            if (selected !== i) { select(i); }
+            // Bring the touched sticker to the front.
+            if (i !== stickers.length - 1) {
+                stickers.push(stickers.splice(i, 1)[0]);
+                selected = stickers.length - 1;
+                drawStickers();
+                const top = stage.querySelectorAll('.stk')[selected];
+                return startMove(e, selected, top);
+            }
+            activeGesture = true;
+            const s = stickers[i];
+            const pointers = new Map([[e.pointerId, { x: e.clientX, y: e.clientY }]]);
+            let start = { s: { ...s }, pointers: new Map(pointers) };
+            const u = unit();
+            const restart = () => { start = { s: { ...stickers[i] }, pointers: new Map(pointers) }; };
+            const move = (ev) => {
+                if (!pointers.has(ev.pointerId)) return;
+                pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+                const ids = [...pointers.keys()];
+                if (ids.length === 1) {
+                    const p0 = start.pointers.get(ids[0]), p = pointers.get(ids[0]);
+                    if (!p0) return;
+                    s.x = start.s.x + (p.x - p0.x) * u;
+                    s.y = start.s.y + (p.y - p0.y) * u;
+                } else {
+                    const [a, b] = ids;
+                    const a0 = start.pointers.get(a), b0 = start.pointers.get(b), a1 = pointers.get(a), b1 = pointers.get(b);
+                    if (!a0 || !b0) return;
+                    const d0 = Math.hypot(b0.x - a0.x, b0.y - a0.y) || 1, d1 = Math.hypot(b1.x - a1.x, b1.y - a1.y);
+                    const r0 = Math.atan2(b0.y - a0.y, b0.x - a0.x), r1 = Math.atan2(b1.y - a1.y, b1.x - a1.x);
+                    scaleAround(s, start.s, d1 / d0);
+                    s.rotation = start.s.rotation + (r1 - r0) * 180 / Math.PI;
+                }
+                place(el, s);
+            };
+            const down = (ev) => { if (ev.target.closest('.h')) return; pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); restart(); };
+            const up = (ev) => {
+                pointers.delete(ev.pointerId);
+                if (pointers.size) { restart(); return; }
+                window.removeEventListener('pointermove', move);
+                window.removeEventListener('pointerup', up);
+                window.removeEventListener('pointercancel', up);
+                el.removeEventListener('pointerdown', down);
+                activeGesture = false;
+                keepInside(s);
+                place(el, s);
+                save();
+            };
+            window.addEventListener('pointermove', move);
+            window.addEventListener('pointerup', up);
+            window.addEventListener('pointercancel', up);
+            el.addEventListener('pointerdown', down);
+        }
+
+        // Corner handle: drag around the centre to turn, away from it to grow.
+        function startTurn(e, i) {
+            e.stopPropagation();
+            e.preventDefault();
+            select(i);
+            const el = stage.querySelectorAll('.stk')[i];
+            const s = stickers[i];
+            const box = el.getBoundingClientRect();
+            const cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+            const start = { s: { ...s }, d: Math.hypot(e.clientX - cx, e.clientY - cy) || 1, r: Math.atan2(e.clientY - cy, e.clientX - cx) };
+            const move = (ev) => {
+                const d = Math.hypot(ev.clientX - cx, ev.clientY - cy);
+                const r = Math.atan2(ev.clientY - cy, ev.clientX - cx);
+                scaleAround(s, start.s, d / start.d);
+                s.rotation = start.s.rotation + (r - start.r) * 180 / Math.PI;
+                place(el, s);
+            };
+            const up = () => {
+                window.removeEventListener('pointermove', move);
+                window.removeEventListener('pointerup', up);
+                window.removeEventListener('pointercancel', up);
+                keepInside(s);
+                place(el, s);
+                save();
+            };
+            window.addEventListener('pointermove', move);
+            window.addEventListener('pointerup', up);
+            window.addEventListener('pointercancel', up);
+        }
+
+        function scaleAround(s, from, k) {
+            const W = template.canvas.width;
+            const width = Math.min(W * 1.2, Math.max(W * 0.06, from.width * k));
+            const height = width * (from.height / from.width);
+            const cx = from.x + from.width / 2, cy = from.y + from.height / 2;
+            s.width = width; s.height = height;
+            s.x = cx - width / 2; s.y = cy - height / 2;
+        }
+        // At least a quarter of the sticker stays on the picture, so it can always be grabbed again.
+        function keepInside(s) {
+            const W = template.canvas.width, H = template.canvas.height;
+            s.x = Math.min(W - s.width * 0.25, Math.max(-s.width * 0.75, s.x));
+            s.y = Math.min(H - s.height * 0.25, Math.max(-s.height * 0.75, s.y));
+            s.rotation = ((s.rotation % 360) + 540) % 360 - 180;
+        }
+        function place(el, s) {
+            const W = template.canvas.width, H = template.canvas.height;
+            el.style.left = (s.x / W * 100) + '%';
+            el.style.top = (s.y / H * 100) + '%';
+            el.style.width = (s.width / W * 100) + '%';
+            el.style.height = (s.height / H * 100) + '%';
+            el.style.transform = `rotate(${s.rotation || 0}deg)`;
+        }
+
+        function save() {
+            const round = (v) => Math.round(v * 10) / 10;
+            Session.set('decor', { templateId: template.templateId, stickers: stickers.map((s) => ({
+                url: s.url, x: round(s.x), y: round(s.y), width: round(s.width), height: round(s.height), rotation: round(s.rotation || 0) })) });
+        }
+        function saveAndContinue() { save(); window.location.href = 'processing.html'; }
+        function goBack() { save(); window.location.href = Kiosk.filterEnabled ? 'filter.html' : 'retake.html'; }
+    </script>
+</body>
+</html>

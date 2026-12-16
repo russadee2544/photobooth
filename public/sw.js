@@ -1,4 +1,4 @@
-const CACHE_NAME = 'photobooth-v21';
+const CACHE_NAME = 'photobooth-v22';
 const ASSETS = [
     '/',
     '/index.html',
@@ -8,6 +8,7 @@ const ASSETS = [
     '/retake.html',
     '/template.html',
     '/filter.html',
+    '/decorate.html',
     '/payment.html',
     '/buy.html',
     '/processing.html',

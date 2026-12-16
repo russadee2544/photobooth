@@ -276,7 +276,7 @@
             // If filter feature is disabled in admin, skip to processing
             if (!Kiosk.filterEnabled) {
                 Session.filter = 'original';
-                window.location.replace('processing.html');
+                window.location.replace(nextAfterFilter());
                 return;
             }
 
@@ -366,9 +366,15 @@
             }
         }
 
+        // Templates that take customer stickers get the decorate step before composing.
+        function nextAfterFilter() {
+            const template = TemplateCatalog.current(Session.layout);
+            return template && template.decorate ? 'decorate.html' : 'processing.html';
+        }
+
         function saveAndContinue() {
             Session.filter = selectedFilter;
-            window.location.href = 'processing.html';
+            window.location.href = nextAfterFilter();
         }
     </script>
 </body>

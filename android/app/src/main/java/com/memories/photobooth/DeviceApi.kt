@@ -90,6 +90,8 @@ class DeviceApi(
             callFunction("session-photo", obj("operation" to "ticket", "sessionId" to a.opt("sessionId"), "mode" to a.opt("mode"),
                 "eventName" to (a.opt("eventName") ?: ""), "layout" to (a.opt("layout") ?: "")))
         },
+        // Sticker frames carried to the phone (the Android app does not print them back yet: no printPhoneJobs).
+        "createPhoneHandoff" to h { a -> callFunction("phone-print", obj("operation" to "handoff", "templateId" to a.orNull("templateId"))) },
         "issueGifUploadTicket" to h { a ->
             callFunction("session-gif", obj("operation" to "ticket", "sessionId" to a.opt("sessionId"), "mode" to a.opt("mode"),
                 "passId" to a.orNull("passId"), "sessionToken" to a.orNull("sessionToken"), "packageId" to a.orNull("packageId")))

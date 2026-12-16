@@ -545,7 +545,8 @@
         return patches;
     }
 
-    const TEXT_VARIABLES = ['event_name', 'date', 'time'];
+    // message: the customer's own words (typed on their phone), empty when there are none.
+    const TEXT_VARIABLES = ['event_name', 'date', 'time', 'message'];
 
     function resolveTextVariables(text, values) {
         return String(text || '').replace(/\{([a-z_]+)\}/g, (match, key) => {
@@ -642,7 +643,9 @@
                 zIndex: Math.round(number(slot.zIndex, position + 1, -1000, 1000)),
                 focusX: number(slot.focusX, 0.5, 0, 1),
                 focusY: number(slot.focusY, 0.42, 0, 1),
-                shape: SHAPE_IDS.includes(slot.shape) ? slot.shape : 'rectangle'
+                shape: SHAPE_IDS.includes(slot.shape) ? slot.shape : 'rectangle',
+                // copyOf: this slot shows photo N again (e.g. a blurred background copy); it is not a shot of its own.
+                ...(Number(slot.copyOf) >= 1 ? { copyOf: Math.round(number(slot.copyOf, 1, 1, MAX_SLOTS)) } : {})
             }))
             .sort((a, b) => a.index - b.index)
             .map((slot, position) => ({ ...slot, index: position + 1 }));
@@ -665,12 +668,28 @@
             canvas,
             overlay: normalizeTemplateOverlay(source.overlay),
             artboard: normalizeArtboard(source.artboard, canvas),
+            // Customers may put stickers on this template (decorate.html); stickers = the set under /stickers/.
+            decorate: source.decorate && typeof source.decorate === 'object'
+                ? { stickers: String(source.decorate.stickers || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 40) }
+                : null,
             slots,
             printSettings: {
                 printTwoPerPage: source.printSettings?.printTwoPerPage ?? fallback.printTwoPerPage,
                 paperSize: source.printSettings?.paperSize ?? fallback.paperSize
             }
         };
+    }
+
+    // Which photo (1-based) a slot shows: its copyOf, else its place among the slots that are shots.
+    function slotPhoto(template, slot) {
+        if (slot && slot.copyOf) return slot.copyOf;
+        const own = (template && Array.isArray(template.slots) ? template.slots : []).filter((s) => !s.copyOf);
+        const at = own.findIndex((s) => s === slot || s.index === slot.index);
+        return at >= 0 ? at + 1 : (slot && slot.index) || 1;
+    }
+    // How many shots a template needs (copies of a photo do not count).
+    function shotCount(template) {
+        return (template && Array.isArray(template.slots) ? template.slots : []).filter((s) => !s.copyOf).length;
     }
 
     function duplicateSlot(template, photoIndex) {
@@ -1722,6 +1741,8 @@
         nineSlicePatches,
         TEXT_VARIABLES,
         resolveTextVariables,
-        layoutText
+        layoutText,
+        slotPhoto,
+        shotCount
     });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

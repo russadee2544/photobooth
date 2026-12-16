@@ -1889,7 +1889,7 @@
             Session.sessionId = crypto.randomUUID();
             snapshotGifSetting();
             for (const key of ['layout', 'templateSchemaId', 'photos', 'raw_photos',
-                'template', 'result', 'dithered', 'printJobId']) {
+                'template', 'result', 'dithered', 'printJobId', 'decor', 'message']) {
                 await SessionAsync.remove(key);
             }
             window.location.href = 'layout.html';

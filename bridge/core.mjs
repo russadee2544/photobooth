@@ -97,6 +97,9 @@ export function createDeviceBridge({ supabaseUrl, publishableKey, credential, ki
     deleteEventPhotos: (a, ctx) => asAdmin(ctx, 'event-photos', { operation: 'delete', ids: a.ids, reason: a.reason }),
     // Shared themes: every kiosk reads the current set; publishing it needs the PIN session.
     themeLatest: () => callFunction('theme-sync', { operation: 'latest' }),
+    // Sticker frames: carry the picture to the customer's phone (QR, 30 minutes, one free print back here).
+    createPhoneHandoff: (a) => callFunction('phone-print', { operation: 'handoff', templateId: a.templateId ?? null }),
+
     themeFetch: () => callFunction('theme-sync', { operation: 'fetch' }),
     themePublish: (a, ctx) => asAdmin(ctx, 'theme-sync', { operation: 'publish', bundle: a.bundle }),
     // Looks for the phone photo studio (main kiosk only, PIN session).
@@ -121,6 +124,9 @@ export function createDeviceBridge({ supabaseUrl, publishableKey, credential, ki
     startPrint: (jobId, sessionToken) => callFunction('redeem-pass', { operation: 'start', jobId, sessionToken }),
     reportPrint: (jobId, result) => callFunction('redeem-pass', { operation: 'report', jobId, result }),
     heartbeat: (payload) => callFunction('kiosk-heartbeat', payload),
+    // Phone prints: only the agent's printer module asks for the next one and reports it.
+    phoneNext: () => callFunction('phone-print', { operation: 'next' }),
+    phoneDone: (jobId, result) => callFunction('phone-print', { operation: 'done', jobId, result }),
   };
 
   return { handlers, internal, isAdmin: (screen = 'local') => adminValid({ screen }) };
