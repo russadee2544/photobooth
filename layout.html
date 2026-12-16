@@ -69,8 +69,17 @@
             let allTemplates = TemplateCatalog.load();
             
             // Filter strictly for the active paper mode!
+            // Sticker frames (e.g. the New Year set) are offered as one card of their own, not as layouts.
+            const stickerGroups = new Map();
+            allTemplates.forEach((t) => {
+                if (!t.enabled || !t.decorate || !Kiosk.isTemplateCompatible(t, paperMode)) return;
+                const key = t.decorate.stickers || 'stickers';
+                if (!stickerGroups.has(key)) stickerGroups.set(key, []);
+                stickerGroups.get(key).push(t);
+            });
             let schemas = allTemplates.filter(schema => {
                 if (!schema.enabled) return false;
+                if (schema.decorate) return false;
                 
                 if (!Kiosk.isTemplateCompatible(schema, paperMode)) return false;
 
@@ -106,10 +115,12 @@
 
             const grid = document.getElementById('layout-grid');
             grid.innerHTML = '';
+            stickerGroups.forEach((frames, key) => appendStickerGroupCard(key, frames));
             uniqueSchemas.forEach(schema => appendLayoutCard(schema));
 
             // Select default template: prefer 3-frame or first available
             const initialTemplate = uniqueSchemas.find(schema => schema.slots.length === 3 && schema.orientation !== 'landscape') || uniqueSchemas[0];
+            Session.set('layoutGroup', null);
             if (initialTemplate) selectLayout(initialTemplate.templateId);
             renderFormatSummary(paperMode, initialTemplate);
 
@@ -167,9 +178,63 @@
             document.getElementById('layout-grid').appendChild(card);
         }
 
+        // One card for a set of sticker frames: the frame page then offers only that set.
+        const STICKER_GROUP_NAMES = { newyear: ['ธีมปีใหม่ 2026', '1 รูป · ติดสติกเกอร์ · แต่งในมือถือได้'] };
+        function appendStickerGroupCard(key, frames) {
+            const first = frames[0];
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'selection-card layout-standard-card sticker-group-card';
+            card.dataset.templateSchemaId = 'group:' + key;
+            card.onclick = () => selectStickerGroup(key, first);
+            const preview = document.createElement('div');
+            preview.className = 'layout-canvas-preview is-strip';
+            preview.style.aspectRatio = `${first.canvas.width} / ${first.canvas.height}`;
+            preview.style.overflow = 'hidden';
+            if (first.canvas.backgroundImage) {
+                const paper = document.createElement('img');
+                paper.src = first.canvas.backgroundImage;
+                paper.alt = '';
+                paper.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
+                preview.appendChild(paper);
+            }
+            first.slots.filter((s) => !s.copyOf).forEach((slot) => {
+                const slotPreview = document.createElement('span');
+                slotPreview.className = 'layout-slot-preview';
+                slotPreview.style.left = `${slot.x / first.canvas.width * 100}%`;
+                slotPreview.style.top = `${slot.y / first.canvas.height * 100}%`;
+                slotPreview.style.width = `${slot.width / first.canvas.width * 100}%`;
+                slotPreview.style.height = `${slot.height / first.canvas.height * 100}%`;
+                preview.appendChild(slotPreview);
+            });
+            const label = document.createElement('div');
+            label.className = 'layout-card-label';
+            const [name, meta] = STICKER_GROUP_NAMES[key] || ['กรอบติดสติกเกอร์', '1 รูป · ติดสติกเกอร์'];
+            const title = document.createElement('h2');
+            title.textContent = name;
+            const sub = document.createElement('p');
+            sub.textContent = `${meta} · ${frames.length} กรอบ`;
+            label.append(title, sub);
+            card.append(preview, label);
+            document.getElementById('layout-grid').appendChild(card);
+        }
+        function selectStickerGroup(key, first) {
+            document.querySelectorAll('.selection-card').forEach(card => {
+                const selected = card.dataset.templateSchemaId === 'group:' + key;
+                card.classList.toggle('selected', selected);
+                card.setAttribute('aria-pressed', selected ? 'true' : 'false');
+            });
+            Session.set('layoutGroup', key);
+            Session.layout = first.layoutId;
+            Session.templateSchemaId = first.templateId;
+            Session.layoutTemplateId = first.templateId;
+            renderFormatSummary(Kiosk.paperMode, first);
+        }
+
         function selectLayout(templateId) {
             const schema = TemplateCatalog.find(templateId);
             if (!schema) return;
+            Session.set('layoutGroup', null);
             document.querySelectorAll('.selection-card').forEach(card => {
                 const selected = card.dataset.templateSchemaId === templateId;
                 card.classList.toggle('selected', selected);

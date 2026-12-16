@@ -119,13 +119,19 @@
 
             // ---- the frames on offer (same rules as before) ----
             const items = [];
-            const customThemes = await fetchCustomThemes();  // legacy themes stored in Supabase
-            customThemes.forEach((t) => items.push({ kind: 'theme', id: t.id, name: t.name, theme: t }));
+            // A sticker-frame set picked on the layout page (e.g. New Year): only its frames. Otherwise those frames stay out.
+            const stickerGroup = Session.get('layoutGroup');
+            if (!stickerGroup) {
+                const customThemes = await fetchCustomThemes();  // legacy themes stored in Supabase
+                customThemes.forEach((t) => items.push({ kind: 'theme', id: t.id, name: t.name, theme: t }));
+            }
 
             const layoutTemplate = TemplateCatalog.find(Session.layoutTemplateId || '') || TemplateCatalog.forLayout(currentLayoutStr, paperMode);
             TemplateCatalog.load().filter((t) => {
                 if (t.enabled === false) return false;
                 if (!Kiosk.isTemplateCompatible(t, paperMode)) return false;
+                if (stickerGroup) return !!t.decorate && t.decorate.stickers === stickerGroup;
+                if (t.decorate) return false;
                 const isCustom = t.templateId.startsWith('custom_') || (t.artboard && t.artboard.length > 0) || (t.overlay && t.overlay.url);
                 const matchesShots = !t.slots || t.slots.length === currentReqShots || (globalPhotos.length > 0 && t.slots.length === globalPhotos.length);
                 return isCustom && matchesShots;
@@ -211,6 +217,7 @@
                 const item = items[i];
                 if (item.kind === 'schema') {
                     Session.templateSchemaId = item.id;
+                    if (stickerGroup) { Session.layout = item.schema.layoutId; Session.layoutTemplateId = item.id; }
                     Session.template = 'custom_schema';
                     SessionAsync.set('templateSchemaId', item.id);
                     SessionAsync.set('template', 'custom_schema');

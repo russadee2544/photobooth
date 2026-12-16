@@ -44,8 +44,13 @@
         #panel-actions { display: flex; gap: .5rem; }
         #panel-actions .grow2 { flex: 2 1 0; }
         #panel-actions .grow1 { flex: 1 1 0; }
-        #btn-phone { width: 100%; justify-content: center; gap: .5rem; }
-        #btn-phone[hidden], #phone-sheet[hidden] { display: none !important; }
+        /* QR on the page from the start: carry the picture to the phone to write their own words */
+        #phone-panel { display: flex; gap: .75rem; align-items: center; background: #fff; border: 1px solid #e5e7eb; border-radius: 1rem; padding: .6rem .75rem; }
+        #phone-qr-inline { width: 108px; height: 108px; flex: none; display: flex; align-items: center; justify-content: center; }
+        #phone-qr-inline img, #phone-qr-inline canvas { width: 100%; height: auto; }
+        #phone-panel b { display: block; font-size: 1rem; }
+        #phone-panel span { font-size: .8rem; color: #4b5563; line-height: 1.45; }
+        #phone-panel[hidden], #phone-sheet[hidden] { display: none !important; }
         /* Carry-to-phone sheet */
         #phone-sheet { position: fixed; inset: 0; z-index: 60; background: rgba(15,15,15,.55); display: flex; align-items: center; justify-content: center; padding: 1rem; }
         #phone-sheet .card { background: #fff; border-radius: 1.5rem; padding: 1.5rem; max-width: 26rem; width: 100%; text-align: center; box-shadow: 0 30px 60px rgba(0,0,0,.3); }
@@ -63,8 +68,8 @@
 
     <header class="kiosk-header">
         <button onclick="goBack()" class="flex items-center gap-2 text-gray-500 hover:text-gray-900 transition-colors">
-            <span class="material-symbols-outlined">arrow_back</span>
-            <span class="font-medium text-sm tracking-wide" data-i18n="btn_back">BACK</span>
+            <span class="material-symbols-outlined">photo_camera</span>
+            <span class="font-medium text-sm tracking-wide">ถ่ายใหม่</span>
         </button>
         <div class="kiosk-brand tracking-widest text-sm" data-i18n="brand">MEMORIES</div>
         <div class="w-20"></div>
@@ -88,30 +93,32 @@
         <section id="panel">
             <div>
                 <h1 class="text-xl md:text-2xl font-bold tracking-tight">ตกแต่งด้วยสติกเกอร์</h1>
-                <p id="message-hint" class="hidden text-xs md:text-sm text-gray-500 mt-1">อยากพิมพ์ข้อความเอง กด "แต่งต่อในมือถือ" หรือเขียนด้วยปากกาหลังพิมพ์ก็ได้</p>
+                <p id="message-hint" class="hidden text-xs md:text-sm text-gray-500 mt-1">ช่องว่างในกรอบ เขียนข้อความด้วยปากกาหลังพิมพ์ได้</p>
             </div>
             <div id="tray-tabs" class="flex gap-2 overflow-x-auto no-scrollbar"></div>
             <div id="tray" class="no-scrollbar"></div>
             <p id="tray-empty" class="hidden text-sm text-gray-500">ยังไม่มีสติกเกอร์สำหรับธีมนี้</p>
-            <button type="button" id="btn-phone" onclick="carryToPhone()" class="btn-modern btn-secondary text-sm px-4 py-3" hidden>
-                <span class="material-symbols-outlined text-base">smartphone</span><span>แต่งต่อ · พิมพ์ข้อความในมือถือ</span>
-            </button>
+            <div id="phone-panel" hidden>
+                <div id="phone-qr-inline"><div class="spinner border-gray-300 w-5 h-5 border-2"></div></div>
+                <div><b>อยากพิมพ์ข้อความเอง?</b><span>สแกนแต่งต่อในมือถือ แล้วกดสั่งพิมพ์จากมือถือ ตู้พิมพ์ให้ฟรี 1 ใบ · ลิงก์ใช้ได้ 30 นาที</span></div>
+            </div>
             <div id="panel-actions">
                 <button type="button" onclick="clearAll()" class="btn-modern btn-secondary text-sm px-4 py-3 grow1">ล้างสติกเกอร์</button>
                 <button type="button" id="btn-continue" onclick="saveAndContinue()" class="btn-modern btn-primary text-base px-6 py-3 grow2 group">
-                    ถัดไป <span class="material-symbols-outlined ml-2 text-sm group-hover:translate-x-1 transition-transform">east</span>
+                    <span class="material-symbols-outlined mr-2 text-base">print</span> พิมพ์รูป
                 </button>
             </div>
         </section>
     </main>
 
-    <!-- Carried to the phone: QR for the phone page, then the kiosk goes back to the welcome screen -->
+    <!-- Opened on the phone: the customer goes on there, the kiosk offers to go back to the welcome screen -->
     <div id="phone-sheet" hidden>
         <div class="card">
-            <h2 class="text-xl font-bold">สแกนเพื่อแต่งต่อในมือถือ</h2>
-            <div id="phone-qr"></div>
-            <p class="text-sm text-gray-600 leading-relaxed">ติดสติกเกอร์ พิมพ์ข้อความเอง แล้วกด <b>สั่งพิมพ์ที่ตู้</b><br>ตู้จะพิมพ์ให้ฟรี 1 ใบเมื่อว่าง · ลิงก์ใช้ได้ 30 นาที</p>
-            <button type="button" onclick="leaveForPhone()" class="btn-modern btn-primary text-base px-6 py-3 mt-4 w-full">เสร็จแล้ว กลับหน้าแรก</button>
+            <span class="material-symbols-outlined text-5xl text-gray-800">smartphone</span>
+            <h2 class="text-xl font-bold mt-2">เปิดในมือถือแล้ว</h2>
+            <p class="text-sm text-gray-600 leading-relaxed mt-2">แต่งต่อ พิมพ์ข้อความ แล้วกด <b>สั่งพิมพ์ที่ตู้</b> ในมือถือได้เลย<br>ตู้จะพิมพ์ให้ฟรี 1 ใบเมื่อว่าง</p>
+            <button type="button" onclick="leaveForPhone()" class="btn-modern btn-primary text-base px-6 py-3 mt-4 w-full">แต่งในมือถือ · กลับหน้าแรก</button>
+            <button type="button" onclick="stayOnKiosk()" class="btn-modern btn-secondary text-sm px-6 py-3 mt-2 w-full">อยู่ต่อ พิมพ์ที่ตู้</button>
             <p id="phone-count" class="text-xs text-gray-400 mt-2"></p>
         </div>
     </div>
@@ -138,7 +145,7 @@
             }
             await renderBase();
             await loadTray(template.decorate.stickers);
-            document.getElementById('btn-phone').hidden = !phoneAvailable();
+            if (phoneAvailable()) prepareHandoff();
             document.getElementById('message-hint').classList.toggle('hidden',
                 !(template.artboard || []).some((l) => l.type === 'text' && /\{message\}/.test(l.text || '')));
             stage.addEventListener('pointerdown', (e) => { if (e.target === stage || e.target.classList.contains('base')) select(-1); });
@@ -182,38 +189,49 @@
         }
         const postPhone = (token, kind, body, type) => fetch(PHONE_FN, { method: 'POST',
             headers: { 'content-type': type, 'x-phone-token': token, 'x-phone-kind': kind }, body }).then((r) => r.ok);
-        let phoneTimer = null;
-        async function carryToPhone() {
-            const button = document.getElementById('btn-phone');
-            const label = button.lastElementChild;
-            const idle = label.textContent;
-            button.disabled = true;
-            label.textContent = 'กำลังเตรียมรูป…';
+        // The link is made when the page opens (the QR is on the page); sticker changes follow it until the phone opens it.
+        let phoneToken = null, phoneTimer = null, phonePoll = null, decorSync = null, phoneOpenedShown = false;
+        async function prepareHandoff() {
+            const panel = document.getElementById('phone-panel');
+            panel.hidden = false;
             try {
-                save();
                 const handoff = await window.PhotoboothDevice.createPhoneHandoff({ templateId: template.templateId });
                 if (!handoff || !/^[0-9a-f]{64}$/.test(handoff.token || '')) throw new Error(handoff?.error || 'handoff_failed');
                 const canvas = await composeWithoutStickers(864);
                 const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.92));
-                const decor = { canvas: { width: template.canvas.width, height: template.canvas.height }, stickers, stickerSet: template.decorate.stickers };
                 if (!(await postPhone(handoff.token, 'base', blob, 'image/jpeg'))) throw new Error('base_failed');
-                if (!(await postPhone(handoff.token, 'decor', JSON.stringify(decor), 'application/json'))) throw new Error('decor_failed');
-                showPhoneSheet(`${phoneSite()}/phone/#${handoff.token}`);
+                phoneToken = handoff.token;
+                await sendDecor();
+                const box = document.getElementById('phone-qr-inline');
+                box.innerHTML = '';
+                new QRCode(box, { text: `${phoneSite()}/phone/#${phoneToken}`, width: 216, height: 216, colorDark: '#000000', colorLight: '#FFFFFF', correctLevel: QRCode.CorrectLevel.M });
+                phonePoll = setInterval(checkPhoneOpened, 4000);
             } catch (error) {
-                console.warn('Carry to phone failed:', error);
-                label.textContent = 'ส่งไปมือถือไม่สำเร็จ ลองอีกครั้ง';
-                setTimeout(() => { label.textContent = idle; button.disabled = false; }, 2500);
-                return;
+                console.warn('Phone link not available:', error);
+                panel.hidden = true;           // printing at the kiosk still works
             }
-            label.textContent = idle;
-            button.disabled = false;
         }
-        function showPhoneSheet(link) {
-            const box = document.getElementById('phone-qr');
-            box.innerHTML = '';
-            new QRCode(box, { text: link, width: 240, height: 240, colorDark: '#000000', colorLight: '#FFFFFF', correctLevel: QRCode.CorrectLevel.M });
+        function sendDecor() {
+            if (!phoneToken) return Promise.resolve(false);
+            const decor = { canvas: { width: template.canvas.width, height: template.canvas.height }, stickers, stickerSet: template.decorate.stickers };
+            return postPhone(phoneToken, 'decor', JSON.stringify(decor), 'application/json').catch(() => false);
+        }
+        function queueDecorSync() {
+            if (!phoneToken || phoneOpenedShown) return;
+            clearTimeout(decorSync);
+            decorSync = setTimeout(sendDecor, 1200);
+        }
+        async function checkPhoneOpened() {
+            if (!phoneToken || phoneOpenedShown) return;
+            const res = await fetch(PHONE_FN, { method: 'POST', headers: { 'content-type': 'application/json', 'x-phone-token': phoneToken, 'x-phone-kind': 'status' }, body: '{}' })
+                .then((r) => r.json()).catch(() => null);
+            if (res && res.opened) showOpenedSheet();
+        }
+        function showOpenedSheet() {
+            phoneOpenedShown = true;
+            clearInterval(phonePoll);
             document.getElementById('phone-sheet').hidden = false;
-            let seconds = 90;
+            let seconds = 30;
             const count = document.getElementById('phone-count');
             count.textContent = `กลับหน้าแรกอัตโนมัติใน ${seconds} วินาที`;
             clearInterval(phoneTimer);
@@ -222,6 +240,10 @@
                 count.textContent = `กลับหน้าแรกอัตโนมัติใน ${seconds} วินาที`;
                 if (seconds <= 0) leaveForPhone();
             }, 1000);
+        }
+        function stayOnKiosk() {
+            clearInterval(phoneTimer);
+            document.getElementById('phone-sheet').hidden = true;
         }
         async function leaveForPhone() {
             clearInterval(phoneTimer);
@@ -442,12 +464,14 @@
         }
 
         function save() {
+            queueDecorSync();
             const round = (v) => Math.round(v * 10) / 10;
             Session.set('decor', { templateId: template.templateId, stickers: stickers.map((s) => ({
                 url: s.url, x: round(s.x), y: round(s.y), width: round(s.width), height: round(s.height), rotation: round(s.rotation || 0) })) });
         }
         function saveAndContinue() { save(); window.location.href = 'processing.html'; }
-        function goBack() { save(); window.location.href = Kiosk.filterEnabled ? 'filter.html' : 'retake.html'; }
+        // Sticker frames have one photo: "ถ่ายใหม่" retakes it and comes back here with the stickers kept.
+        function goBack() { save(); window.location.href = 'capture.html?retake=0'; }
     </script>
 </body>
 </html>

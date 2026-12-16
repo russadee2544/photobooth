@@ -405,6 +405,13 @@
                 }
                 
                 if (currentStream) currentStream.getTracks().forEach(track => track.stop());
+                // Sticker frames go straight to the sticker page (retaking is offered there); no filter step.
+                const picked = TemplateCatalog.current(Session.layout);
+                if (picked && picked.decorate) {
+                    Session.filter = 'original';
+                    window.location.href = 'decorate.html';
+                    return;
+                }
                 window.location.href = 'retake.html';
             }
 

@@ -9,17 +9,17 @@ import { createClient } from '@supabase/supabase-js';
 //   {operation:'done', kioskId, jobId, result: 'printed'|'failed'|'retry'}
 // Phone / kiosk page, x-phone-token (64 hex) + x-phone-kind:
 //   base   (image)  the frame with the photo, no customer stickers  (kiosk page, once)
-//   decor  (JSON)   { stickers: [...] } placed on the kiosk          (kiosk page, once)
-//   open   (JSON)   -> {status, base, decor, templateId, expiresAt}
+//   decor  (JSON)   { stickers: [...] } placed on the kiosk          (kiosk page, again on each change)
+//   open   (JSON)   -> {status, base, decor, templateId, expiresAt}  (the phone; marks the link opened)
 //   print  (PNG)    the finished picture from the phone, once, same shape as the base -> {status:'queued'}
-//   status (JSON)   -> {status}
+//   status (JSON)   -> {status, opened}
 const BUCKET = 'photobooth';
 const MAX_BYTES = 8 * 1024 * 1024;
 const HANDOFF_MS = 30 * 60_000;          // owner's choice: 30 minutes to decorate and send
 const QUEUE_MS = 24 * 3600_000;          // a sent picture waits up to a day for an idle kiosk
 const STALE_PRINTING_MS = 3 * 60_000;    // a claim that never reported goes back to the queue
 const MAX_ATTEMPTS = 3;
-const MAX_OPEN_PER_HOUR = 40;
+const MAX_OPEN_PER_HOUR = 120;           // one per sticker-page visit
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const HEX64 = /^[0-9a-f]{64}$/;
 
@@ -142,10 +142,11 @@ async function tokenOperation(request: Request): Promise<Response> {
   if (!row) return json({ error: 'link_invalid' }, 401);
   const open = row.status === 'open' && Date.parse(row.expires_at) > Date.now();
 
-  if (kind === 'status') return json({ status: open || row.status !== 'open' ? row.status : 'expired' });
+  if (kind === 'status') return json({ status: open || row.status !== 'open' ? row.status : 'expired', opened: !!row.opened_at });
 
   if (kind === 'open') {
     if (row.status === 'open' && !open) return json({ status: 'expired' });
+    if (!row.opened_at) await admin.from('phone_prints').update({ opened_at: now() }).eq('id', row.id).is('opened_at', null);
     return json({
       status: row.status, templateId: row.template_id, expiresAt: row.expires_at,
       base: row.base_name ? publicUrl(row.base_name) : null, decor: row.decor ?? {},
@@ -164,7 +165,7 @@ async function tokenOperation(request: Request): Promise<Response> {
   }
 
   if (kind === 'decor') {
-    if (!open || (row.decor && Object.keys(row.decor).length)) return json({ error: 'link_used' }, 409);
+    if (!open) return json({ error: 'link_used' }, 409);
     let input: Record<string, unknown>;
     try { input = JSON.parse(await request.text()); } catch { return json({ error: 'invalid_json' }, 400); }
     const n = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Number(v) || 0));
