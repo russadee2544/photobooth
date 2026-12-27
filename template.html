@@ -100,6 +100,36 @@
     <script>
         let globalPhotos = [];
         const CARD_RENDER_WIDTH = 380;  // enough for a sharp card; the full-size print is composed later
+        // Frames are picked before shooting, so previews show real shop photos in black and white instead of empty slots.
+        const SAMPLE_PHOTOS = ['/samples/cafe-bw-1.jpg', '/samples/cafe-bw-2.jpg', '/samples/cafe-bw-3.jpg', '/samples/cafe-bw-4.jpg'];
+        const samplePhotos = Array.from({ length: 12 }, (_, i) => SAMPLE_PHOTOS[i % SAMPLE_PHOTOS.length]);
+        const SAMPLE_STICKER = { url: '/stickers/newyear/quote-01.png', w: 758, h: 241 };
+        // Largest horizontal band of the canvas that no photo covers: the sample sticker sits there, never on the photo.
+        function sampleStickerBox(canvas, slots, ratio) {
+            const spans = slots.map((s) => [s.y, s.y + s.height]).sort((a, b) => a[0] - b[0]);
+            let best = [0, 0], cursor = 0;
+            for (const [top, bottom] of spans) {
+                if (top - cursor > best[1] - best[0]) best = [cursor, top];
+                cursor = Math.max(cursor, bottom);
+            }
+            if (canvas.height - cursor > best[1] - best[0]) best = [cursor, canvas.height];
+            const gap = best[1] - best[0];
+            if (gap < canvas.height * 0.08) return null;
+            const width = Math.min(canvas.width * 0.72, (gap * 0.6) / ratio);
+            const height = width * ratio;
+            return { x: (canvas.width - width) / 2, y: best[0] + (gap - height) / 2, width, height };
+        }
+        // Sticker frames: one sample quote sticker on the blank paper, so customers see what they can add.
+        function withSampleSticker(schema) {
+            if (!schema || !schema.decorate || !Array.isArray(schema.slots) || !schema.canvas) return schema;
+            const box = sampleStickerBox(schema.canvas, schema.slots, SAMPLE_STICKER.h / SAMPLE_STICKER.w);
+            if (!box) return schema;
+            const sticker = {
+                id: 'sample_sticker', name: 'Sample sticker', type: 'image', url: SAMPLE_STICKER.url, placement: 'front',
+                ...box, rotation: -4, zIndex: 950, opacity: 1, visible: true
+            };
+            return { ...schema, artboard: [...(schema.artboard || []), sticker] };
+        }
 
         document.addEventListener('DOMContentLoaded', async () => {
             const track = document.getElementById('tpl-track');
@@ -110,7 +140,7 @@
             const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
             await ThemePacks.installAll();
-            globalPhotos = [];   // frames are picked before shooting: previews show empty photo slots
+            globalPhotos = [];   // frames are picked before shooting: previews use samplePhotos
 
             const paperMode = Kiosk.paperMode || 'photo4x6_dual';
             const currentLayoutStr = Session.layout || '3_1x1';
@@ -186,8 +216,8 @@
                     let canvas = null;
                     try {
                         canvas = item.kind === 'schema'
-                            ? await composeTemplateBySchema(globalPhotos, 'custom_schema', CARD_RENDER_WIDTH, null, item.schema, paperMode)
-                            : await composePhotoByMode(globalPhotos, item.id, CARD_RENDER_WIDTH, item.theme, currentLayoutStr, currentLayoutSize);
+                            ? await composeTemplateBySchema(samplePhotos, 'custom_schema', CARD_RENDER_WIDTH, null, withSampleSticker(item.schema), paperMode)
+                            : await composePhotoByMode(samplePhotos, item.id, CARD_RENDER_WIDTH, item.theme, currentLayoutStr, currentLayoutSize);
                     } catch (err) { console.warn('frame preview failed', item.id, err); }
                     if (canvas) { cards[i].innerHTML = ''; cards[i].appendChild(canvas); }
                     else cards[i].innerHTML = '<div class="tpl-wait text-xs text-gray-400 px-3 text-center">' + escapeHtml(item.name) + '</div>';

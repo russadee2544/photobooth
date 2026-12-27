@@ -127,6 +127,30 @@
             new IdleTimer(60000, 'home.html').start();
         });
 
+        // Previews show real shop photos in black and white instead of grey boxes.
+        const SAMPLE_PHOTOS = ['/samples/cafe-bw-1.jpg', '/samples/cafe-bw-2.jpg', '/samples/cafe-bw-3.jpg', '/samples/cafe-bw-4.jpg'];
+        // Largest horizontal band of the canvas that no photo covers: the sample sticker sits there, never on the photo.
+        function sampleStickerBox(canvas, slots, ratio) {
+            const spans = slots.map((s) => [s.y, s.y + s.height]).sort((a, b) => a[0] - b[0]);
+            let best = [0, 0], cursor = 0;
+            for (const [top, bottom] of spans) {
+                if (top - cursor > best[1] - best[0]) best = [cursor, top];
+                cursor = Math.max(cursor, bottom);
+            }
+            if (canvas.height - cursor > best[1] - best[0]) best = [cursor, canvas.height];
+            const gap = best[1] - best[0];
+            if (gap < canvas.height * 0.08) return null;
+            const width = Math.min(canvas.width * 0.72, (gap * 0.6) / ratio);
+            const height = width * ratio;
+            return { x: (canvas.width - width) / 2, y: best[0] + (gap - height) / 2, width, height };
+        }
+        let sampleCardCount = 0;   // each card starts on a different photo so the row does not look the same
+        function fillSamplePhoto(el, index) {
+            el.style.backgroundImage = `url('${SAMPLE_PHOTOS[index % SAMPLE_PHOTOS.length]}')`;
+            el.style.backgroundSize = 'cover';
+            el.style.backgroundPosition = 'center';
+        }
+
         function appendLayoutCard(schema) {
             const card = document.createElement('button');
             card.type = 'button';
@@ -135,6 +159,7 @@
             card.dataset.templateSchemaId = schema.templateId;
             card.title = `${schema.name} · ${schema.canvas.width}×${schema.canvas.height}px · ${schema.canvas.dpi} DPI`;
             card.onclick = () => selectLayout(schema.templateId);
+            const firstSample = sampleCardCount++;
 
             const preview = document.createElement('div');
             const shapeClass = (schema.type === '2x6' || schema.type.startsWith('thermal'))
@@ -142,9 +167,10 @@
                 : schema.orientation === 'landscape' ? 'is-landscape' : 'is-portrait';
             preview.className = `layout-canvas-preview ${shapeClass}`;
             preview.style.aspectRatio = `${schema.canvas.width} / ${schema.canvas.height}`;
-            schema.slots.forEach(slot => {
+            schema.slots.forEach((slot, index) => {
                 const slotPreview = document.createElement('span');
                 slotPreview.className = 'layout-slot-preview';
+                fillSamplePhoto(slotPreview, firstSample + (PhotoTemplateEngine.slotPhoto ? PhotoTemplateEngine.slotPhoto(schema, slot) - 1 : index));
                 slotPreview.style.left = `${slot.x / schema.canvas.width * 100}%`;
                 slotPreview.style.top = `${slot.y / schema.canvas.height * 100}%`;
                 slotPreview.style.width = `${slot.width / schema.canvas.width * 100}%`;
@@ -206,8 +232,20 @@
                 slotPreview.style.top = `${slot.y / first.canvas.height * 100}%`;
                 slotPreview.style.width = `${slot.width / first.canvas.width * 100}%`;
                 slotPreview.style.height = `${slot.height / first.canvas.height * 100}%`;
+                fillSamplePhoto(slotPreview, 0);
                 preview.appendChild(slotPreview);
             });
+            // One sample quote sticker on the blank paper (never over the photo): what the customer can add.
+            const box = sampleStickerBox(first.canvas, first.slots, 241 / 758);
+            if (box) {
+                const quote = document.createElement('img');
+                quote.src = '/stickers/newyear/quote-01.png';
+                quote.alt = '';
+                quote.style.cssText = `position:absolute;pointer-events:none;transform:rotate(-4deg);`
+                    + `left:${box.x / first.canvas.width * 100}%;top:${box.y / first.canvas.height * 100}%;`
+                    + `width:${box.width / first.canvas.width * 100}%`;
+                preview.appendChild(quote);
+            }
             const label = document.createElement('div');
             label.className = 'layout-card-label';
             const [name, meta, badge] = STICKER_GROUP_NAMES[key] || ['กรอบติดสติกเกอร์', '1 รูป · ติดสติกเกอร์', null];
