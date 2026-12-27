@@ -22,6 +22,14 @@
         }
         .snow-cap svg { display: block; overflow: visible; }
         #snowfall-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 150; }
+        /* Muted winter blue behind light pages so the white snow shows (season only). */
+        html.snow-bg, body.snow-bg { background: #9DB2C6 !important; background-image: none !important; }
+        body.snow-bg .bg-gradient-starter { display: none !important; }
+        body.snow-bg .bg-gradient-to-t.from-gray-50 {
+            background-image: linear-gradient(to top, #9DB2C6 0%, rgba(157,178,198,.9) 50%, rgba(157,178,198,0) 100%) !important;
+        }
+        body.snow-bg .text-gray-400 { color: #4F5D6C !important; }
+        body.snow-bg .text-gray-300 { color: #66778A !important; }
     `;
     document.head.appendChild(style);
 
@@ -159,7 +167,18 @@
         requestAnimationFrame(frame);
     }
 
+    // Only pages with a light background get the blue; dark pages (camera, retake) stay as they are.
+    function tintBackground() {
+        const m = getComputedStyle(document.body).backgroundColor.match(/\d+/g);
+        if (!m) return;
+        const [r, g, b] = m.map(Number);
+        if (0.299 * r + 0.587 * g + 0.114 * b < 200) return;
+        document.documentElement.classList.add('snow-bg');
+        document.body.classList.add('snow-bg');
+    }
+
     function init() {
+        tintBackground();
         capAll(document.body);
         new MutationObserver((list) => {
             for (const m of list) m.addedNodes.forEach((n) => { if (n.nodeType === 1) capAll(n); });
