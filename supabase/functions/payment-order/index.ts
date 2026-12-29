@@ -11,6 +11,7 @@ interface OrderRequest {
   packageId?: unknown;
   quotaKind?: unknown;
   orderId?: unknown;
+  item?: unknown;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -49,7 +50,7 @@ export default {
 
     if (operation === 'offers') {
       const { data, error } = await context.supabaseAdmin
-        .rpc('list_kiosk_pass_offers', { p_kiosk_id: kioskId });
+        .rpc(body.item === 'postcard' ? 'postcard_offers' : 'list_kiosk_pass_offers', { p_kiosk_id: kioskId });
       if (error) return Response.json({ error: 'offers_failed' }, { status: 500 });
       const rows = (data ?? []) as Array<{
         package_id: string; quota_kind: string; price_minor: number; currency: string; copies: number;
@@ -87,7 +88,7 @@ export default {
     // operation === 'create'
     const packageId = typeof body.packageId === 'string' ? body.packageId : '';
     const quotaKind = typeof body.quotaKind === 'string' ? body.quotaKind : '';
-    if (!UUID.test(packageId) || !['2', '5', 'unlimited'].includes(quotaKind)) {
+    if (!UUID.test(packageId) || !['1', '2', '5', 'unlimited'].includes(quotaKind)) {
       return Response.json({ error: 'invalid_request' }, { status: 400 });
     }
     const stripe = stripeClient();

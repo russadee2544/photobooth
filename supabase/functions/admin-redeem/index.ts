@@ -77,7 +77,7 @@ export default {
         return Response.json({ error: 'invalid_batch_parameters' }, { status: 400 });
       }
       const quotaKind = typeof body.quotaKind === 'string' ? body.quotaKind : '';
-      if (operation === 'generatePass' && !['2', '5', 'unlimited'].includes(quotaKind)) {
+      if (operation === 'generatePass' && !['1', '2', '5', 'unlimited'].includes(quotaKind)) {
         return Response.json({ error: 'invalid_quota_kind' }, { status: 400 });
       }
       const { data, error } = await context.supabaseAdmin.rpc(

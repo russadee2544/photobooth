@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<!-- The welcome page when memory postcards are switched on (agent/server.mjs serves it as /home.html). Off: home.html, unchanged. -->
+<html lang="th" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>PHOTO BOOTH — Home</title>
+    <link rel="stylesheet" href="shared.css">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="MEMORIES">
+    <meta name="theme-color" content="#0A0A0A">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+    <link rel="manifest" href="/manifest.json">
+    <style>
+        @font-face { font-family: 'Cantarell'; font-style: normal; font-weight: 400; font-display: swap;
+            src: url('/fonts/Cantarell-latin-400.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+2190-2193; }
+        @font-face { font-family: 'Cantarell'; font-style: normal; font-weight: 700; font-display: swap;
+            src: url('/fonts/Cantarell-latin-700.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+2190-2193; }
+        /* ===== Welcome: minimal type-led home (Prompt for Thai + Latin) ===== */
+        :root { --paper: #F3EEE4; --ink: #141210; --film-red: #D7362B; --sepia: #B98E62;
+            /* Golden-ratio rhythm: widths and gaps step by phi (1.618). Sign = 1, headline = 1/phi of its width. */
+            --phi: 1.618; --g1: clamp(.9rem, 2vw, 2rem); --g2: calc(var(--g1) * 1.618); --g3: calc(var(--g1) * 2.618); }
+        body.home-film { height: 100vh; height: 100dvh; min-height: 0; background: var(--paper); color: var(--ink); font-family: 'Cantarell', 'Prompt', 'Inter', system-ui, sans-serif; }
+        body.home-film .kiosk-brand { color: var(--ink); font-weight: 700; letter-spacing: .32em; font-size: .8rem; }
+        body.home-film .lang-btn, body.home-film .kiosk-header button { font-family: 'Cantarell', 'Prompt', sans-serif; font-weight: 400; }
+
+        .film-stage { position: relative; isolation: isolate; min-height: 0; }
+        /* Static paper grain (no movement, so nothing flickers) */
+        .film-stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 30;
+            background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); background-size: 180px 180px; opacity: .16; mix-blend-mode: multiply; }
+        .film-stage::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+            background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(20,18,16,.08) 100%); }
+
+        /* Who we are on top, what to do below: the three menu cards take all the space that is left */
+        .film-layout { position: relative; z-index: 10; width: 100%; max-width: 1500px; align-self: stretch; min-height: 0;
+            display: flex; flex-direction: column; justify-content: center; gap: clamp(1.1rem, 3vh, 2.6rem); }
+        .film-head { display: flex; align-items: center; justify-content: space-between; gap: clamp(1.5rem, 4vw, 4rem); }
+        .film-words { min-width: 0; text-align: right; }
+
+        .film-kicker { display: inline-flex; align-items: center; gap: .8rem; font: 700 .8rem/1 'Prompt', 'Cantarell', sans-serif;
+            letter-spacing: .3em; text-transform: uppercase; opacity: .9; white-space: nowrap; }
+        /* Booth sign in the page's own palette: paper, ink, film red (no new colours) */
+        .booth-sign { position: relative; display: inline-flex; align-items: center; gap: clamp(.8rem, 1.6vw, 1.6rem);
+            padding: clamp(1rem, 2vw, 1.7rem) clamp(1.6rem, 3vw, 2.8rem); background: #FBF8F2; color: var(--ink);
+            border: 3px solid var(--ink); border-radius: 1.2rem; box-shadow: 6px 6px 0 var(--ink); white-space: nowrap; }
+        .booth-sign::after { content: ''; position: absolute; inset: 6px; border: 2px dotted var(--film-red); border-radius: .8rem; pointer-events: none; }
+        .booth-sign .sign-icon { font-size: clamp(2.8rem, 5.6vw, 5.6rem); color: var(--film-red); font-variation-settings: 'FILL' 1; }
+        .booth-sign .sign-text { display: flex; flex-direction: column; align-items: flex-start; gap: .35em; }
+        .booth-sign b { font: 800 clamp(2rem, 4.9vw, 4.9rem)/1 'Prompt', sans-serif; letter-spacing: .07em; }
+        .booth-sign i { font: 700 clamp(1.05rem, 2.2vw, 2.1rem)/1 'Prompt', sans-serif; font-style: normal; letter-spacing: .32em; color: var(--film-red); }
+        .film-kicker .dot { width: .4rem; height: .4rem; border-radius: 9999px; background: var(--film-red); }
+        .film-kicker .rule { width: 2.5rem; height: 1px; background: var(--ink); opacity: .45; }
+
+        /* Title: letters rise in one by one, then a slow wave keeps passing through them */
+        /* Headline: Prompt ExtraBold, heavy and compact so it reads from across the room */
+        .film-title { font-family: 'Prompt', 'Cantarell', 'Inter', sans-serif; font-weight: 800; line-height: .95;
+            letter-spacing: .005em; text-transform: uppercase; font-size: clamp(2.2rem, 9vh, 6rem); margin: 0; white-space: nowrap; }
+        .film-title .ch { display: inline-block; opacity: 0; transform: translateY(.3em);
+            animation: letterIn .9s cubic-bezier(.2,.7,.2,1) forwards, letterWave 7s ease-in-out infinite;
+            animation-delay: calc(var(--i) * 70ms + 200ms), calc(var(--i) * 130ms + 2.8s); }
+        @keyframes letterIn { to { opacity: 1; transform: none; } }
+        @keyframes letterWave {
+            0%, 20%, 100% { transform: none; color: inherit; }
+            9% { transform: translateY(-.07em); color: var(--film-red); }
+        }
+
+        .film-tagline { margin-top: .5rem; font-weight: 400; font-size: clamp(1.05rem, 2.7vh, 1.75rem); line-height: 1.5; opacity: .8; }
+
+        .film-price { margin-top: .5em; font: 700 clamp(1rem, 2.1vh, 1.4rem)/1.2 'Cantarell', 'Prompt', sans-serif;
+            letter-spacing: .06em; color: var(--film-red); }
+        .film-price[hidden] { display: none; }
+        .film-notice { margin: 0 auto; padding: .7rem 1.3rem; text-align: center; border: 2px solid var(--film-red); border-radius: .75rem; width: fit-content;
+            font: 700 clamp(1.1rem, 1.9vw, 1.6rem)/1.35 'Cantarell', 'Prompt', sans-serif; color: var(--film-red); }
+        .film-notice[hidden] { display: none; }
+        /* Menu cards: same paper, ink outline and hard shadow as the booth sign */
+        .menu { flex: 0 1 620px; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: clamp(1rem, 2vw, 2rem); }
+        .menu-card[hidden] { display: none; }
+        .menu-card { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; text-align: left; cursor: pointer;
+            background: #FBF8F2; color: var(--ink); border: 3px solid var(--ink); border-radius: 1.2rem; box-shadow: 6px 6px 0 var(--ink);
+            font-family: 'Prompt', 'Cantarell', sans-serif; transition: transform .12s ease, box-shadow .12s ease; -webkit-tap-highlight-color: transparent; }
+        .menu-card.rise { animation-fill-mode: backwards; }  /* else the finished animation would block the press effect */
+        .menu-card:active { transform: translate(5px, 5px); box-shadow: 1px 1px 0 var(--ink); }
+        .menu-card:focus-visible { outline: 4px solid var(--film-red); outline-offset: 5px; }
+        .menu-art { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; border-bottom: 3px solid var(--ink); }
+        .menu-art.receipt { background: var(--film-red); } .menu-art.postcard { background: #DCC7A6; } .menu-art.sticker { background: var(--ink); }
+        .menu-art > svg { position: absolute; inset: 7%; width: 86%; height: 86%; }
+        .menu-text { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 1rem; padding: clamp(.9rem, 2.2vh, 1.6rem) clamp(1rem, 1.6vw, 1.7rem); }
+        .menu-text b { display: block; font-weight: 800; font-size: clamp(1.3rem, 2.15vw, 2.3rem); line-height: 1.25; }
+        .menu-text small { display: block; margin-top: .25em; font-weight: 400; font-size: clamp(.95rem, 1.25vw, 1.25rem); line-height: 1.45; opacity: .8; }
+        .menu-card .menu-go { display: grid; place-items: center; width: 2em; height: 2em; border-radius: 50%; background: var(--film-red); color: #fff; font-size: clamp(1.4rem, 1.9vw, 2rem); }
+
+        /* Pictures on the cards are the booth's real prints, laid down like paper on a table (public/home-art).
+           Receipt = its real layers: paper of the frame, photos in the real slots, the frame's drawings on top.
+           Photos: the shop's samples, or the four set in admin (1-2 on the front receipt, 3-4 on the back one). */
+        .prints { position: absolute; inset: 0; container-type: size; }
+        .slip { position: absolute; top: 50%; left: var(--x); width: var(--w); aspect-ratio: var(--ar); transform: translate(-50%, -50%) rotate(var(--r));
+            filter: drop-shadow(0 1px 1px rgba(32,28,18,.35)) drop-shadow(0 12px 14px rgba(32,28,18,.34)); }
+        .slip.receipt { --w: min(50cqw, 39cqh); } .slip.card { --w: min(56cqw, 57cqh); --ar: 105 / 148; }
+        .sheet { position: absolute; inset: 0; overflow: hidden; background: #fff center / 100% 100%; }
+        /* torn on the cutter: small teeth top and bottom */
+        .receipt .sheet { --t: calc(var(--w) / 26); -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / var(--t) 52% repeat-x, conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / var(--t) 52% repeat-x;
+            mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / var(--t) 52% repeat-x, conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / var(--t) 52% repeat-x; }
+        .sheet .over { position: absolute; inset: 0; width: 100%; height: 100%; }
+        /* light over the paper: a soft roll curl on receipts, a plain sheen on the thick card */
+        .sheet::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, rgba(255,255,255,.2), rgba(255,255,255,0) 40%, rgba(60,48,20,.1)); }
+        .receipt .sheet::after { background: linear-gradient(to bottom, rgba(60,48,20,.2), rgba(255,255,255,0) 9% 40%, rgba(60,48,20,.07) 52%, rgba(255,255,255,0) 64% 90%, rgba(60,48,20,.22)), linear-gradient(rgba(247,240,222,.3), rgba(247,240,222,.3)); }
+        .frame { position: absolute; left: var(--fx); top: var(--fy); width: var(--fw); height: var(--fh); overflow: hidden; background: #ddd; }
+        .frame .img { position: absolute; inset: 0; background: center 42% / cover no-repeat; filter: grayscale(1) contrast(1.12); }
+        .rise { animation: riseIn .9s cubic-bezier(.2,.7,.2,1) both; }
+        @keyframes riseIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+        /* Portrait screens: sign and name stacked, menu cards lie down as three full-width rows */
+        @media not all and (min-width: 900px) and (min-aspect-ratio: 1/1) {
+            .film-stage { padding: clamp(4.5rem, 8vh, 8rem) 5vw clamp(5rem, 7vh, 7rem); }
+            .film-layout { max-width: 1000px; }
+            .film-head { flex-direction: column; gap: clamp(.9rem, 2.4vh, 2.4rem); }
+            .film-words { text-align: center; }
+            .booth-sign { width: 100%; justify-content: center; padding: clamp(.8rem, 2vh, 1.9rem) 1rem; }
+            .booth-sign .sign-icon { font-size: clamp(2.6rem, 10vw, 7rem); }
+            .booth-sign b { font-size: clamp(1.7rem, 7.6vw, 5.2rem); letter-spacing: .04em; }
+            .booth-sign i { font-size: clamp(1rem, 3.7vw, 2.4rem); }
+            .film-title { font-size: clamp(2.2rem, 10vw, 7rem); }
+            .film-tagline { font-size: clamp(1rem, 3vw, 2rem); }
+            .film-notice { font-size: clamp(.95rem, 2.6vw, 1.7rem); }
+            .menu { flex: 0 1 1080px; grid-auto-flow: row; grid-auto-rows: minmax(0, 1fr); gap: clamp(.9rem, 2vh, 2rem); }
+            .menu-card { flex-direction: row; }
+            .menu-art { flex: 0 0 34%; border-bottom: 0; border-right: 3px solid var(--ink); }
+            .menu-text { flex: 1; padding: .6rem clamp(.8rem, 3.2vw, 2.2rem); column-gap: .6rem; }
+            .menu-text b { font-size: clamp(.95rem, 4.4vw, 2.9rem); white-space: nowrap; }
+            .menu-text small { font-size: clamp(.85rem, 2.6vw, 1.6rem); }
+            .menu-text .film-price { font-size: clamp(.9rem, 2.7vw, 1.6rem); }
+            .menu-card .menu-go { font-size: clamp(1.1rem, 3.6vw, 2.4rem); }
+        }
+        @media (max-width: 640px) {
+            .film-stage { padding-bottom: 3.5rem; }
+            .booth-sign, .menu-card { border-width: 2.5px; box-shadow: 4px 4px 0 var(--ink); }
+            body.home-film footer { font-size: 2.4vw; }
+        }
+        /* Very short phones: names only, so three cards still fit */
+        @media (max-width: 640px) and (max-height: 700px) { .menu-text small { display: none; } }
+        @media (prefers-reduced-motion: reduce) {
+            .film-stage *, .film-stage *::before, .film-stage *::after { animation: none !important; }
+            .film-title .ch { opacity: 1; transform: none; }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900 font-sans min-h-screen overflow-hidden relative flex flex-col home-film">
+    
+    <!-- Header -->
+    <header class="kiosk-header">
+        <div class="kiosk-brand tracking-widest text-sm cursor-pointer select-none" data-i18n="brand" onclick="handleSecretTap()">MEMORIES</div>
+        <div class="flex gap-4">
+            <button class="lang-btn text-sm transition-colors text-gray-400" data-lang="en" onclick="setLanguage('en')">EN</button>
+            <span class="text-gray-300">|</span>
+            <button class="lang-btn text-sm transition-colors text-gray-900 font-bold" data-lang="th" onclick="setLanguage('th')">TH</button>
+        </div>
+    </header>
+
+    <!-- Welcome stage (Analog Film): pick what to make -->
+    <main id="main-content" class="film-stage flex-grow flex items-center justify-center relative z-10 px-6 pt-24 pb-20 sm:px-10 overflow-hidden">
+        <div class="film-layout">
+            <div class="film-head">
+                <div class="booth-sign rise" style="animation-delay:.05s" role="img" aria-label="Photo Booth ตู้ถ่ายรูป"><span class="material-symbols-outlined sign-icon" aria-hidden="true">photo_camera</span><span class="sign-text"><b>PHOTO BOOTH</b><i>ตู้ถ่ายรูป</i></span></div>
+                <div class="film-words">
+                    <h1 id="hero-title" class="film-title" aria-label="Memories">Memories</h1>
+                    <p class="film-tagline rise" style="animation-delay:.3s" data-i18n="home_menu_ask">What would you like to make today?</p>
+                </div>
+            </div>
+            <p id="film-notice" class="film-notice" data-i18n="home_notice" hidden></p>
+
+            <nav class="menu" aria-label="Menu">
+                <button type="button" class="menu-card rise" style="animation-delay:.15s" onclick="startSession()">
+                    <span class="menu-art receipt" aria-hidden="true">
+                        <span class="prints" id="film-strip">
+                            <span class="slip receipt" style="--x:67%;--r:5deg;--ar:576/1373"><span class="sheet" style="background-image:url(/home-art/slowdays-paper.webp)">
+                                <span class="frame" data-n="2" style="--fx:15.62%;--fy:37.07%;--fw:68.75%;--fh:21.41%"><span class="img" style="background-image:url(/samples/cafe-bw-4.jpg)"></span></span>
+                                <span class="frame" data-n="3" style="--fx:15.62%;--fy:62.93%;--fw:68.75%;--fh:21.41%"><span class="img" style="background-image:url(/samples/cafe-bw-3.jpg)"></span></span>
+                                <img class="over" src="/home-art/slowdays-over.webp" alt=""></span></span>
+                            <span class="slip receipt" style="--x:35%;--r:-4deg;--ar:576/1354"><span class="sheet" style="background-image:url(/home-art/memoryreport-paper.webp)">
+                                <span class="frame" data-n="0" style="--fx:7.12%;--fy:35.16%;--fw:85.94%;--fh:26.22%"><span class="img" style="background-image:url(/samples/cafe-bw-2.jpg)"></span></span>
+                                <span class="frame" data-n="1" style="--fx:7.12%;--fy:62.78%;--fw:85.94%;--fh:26.22%"><span class="img" style="background-image:url(/samples/cafe-bw-1.jpg)"></span></span></span></span>
+                        </span>
+                    </span>
+                    <span class="menu-text"><span><b data-i18n="home_menu_receipt">Receipt photo</b><small data-i18n="home_menu_receipt_sub">Shoot and print on receipt paper</small><span id="film-price" class="film-price" hidden></span></span><span class="material-symbols-outlined menu-go" aria-hidden="true">arrow_forward</span></span>
+                </button>
+
+                <button type="button" class="menu-card rise" style="animation-delay:.25s" onclick="openMenu('postcard')">
+                    <span class="menu-art postcard" aria-hidden="true">
+                        <span class="prints">
+                            <span class="slip card" style="--x:63%;--r:8deg"><span class="sheet" style="background-image:url(/home-art/postcard-2.webp)"></span></span>
+                            <span class="slip card" style="--x:39%;--r:-5deg"><span class="sheet" style="background-image:url(/home-art/postcard-1.webp)"></span></span>
+                        </span>
+                    </span>
+                    <span class="menu-text"><span><b data-i18n="home_menu_postcard">Memory postcard</b><small data-i18n="home_menu_postcard_sub">Your photo with a note to keep</small></span><span class="material-symbols-outlined menu-go" aria-hidden="true">arrow_forward</span></span>
+                </button>
+
+                <button type="button" class="menu-card rise" style="animation-delay:.35s" onclick="openMenu('sticker')" hidden><!-- not finished yet -->
+                    <span class="menu-art sticker" aria-hidden="true">
+                        <svg viewBox="0 0 320 250"><defs>
+                            <g id="mini-one"><rect width="82" height="82" rx="11" fill="#DCC7A6"/><circle cx="41" cy="38" r="17" fill="#F6EEE1"/><path d="M12 82q3-25 29-25t29 25z" fill="#141210"/></g>
+                            <g id="mini-two"><rect width="82" height="82" rx="11" fill="#D7362B"/><circle cx="28" cy="40" r="14" fill="#F6EEE1"/><path d="M6 82q2-25 22-25t22 25z" fill="#141210"/><circle cx="56" cy="43" r="13" fill="#F6EEE1"/><path d="M36 82q2-22 20-22t20 22z" fill="#B98E62"/></g>
+                            <path id="mini-heart" d="M0 9C-16-3-9-15 0-7 9-15 16-3 0 9Z"/><path id="mini-star" d="M0-14 4-4 14-4 6 3 9 13 0 7-9 13-6 3-14-4-4-4Z"/></defs>
+                            <g transform="rotate(4 160 125)"><rect x="18" y="22" width="284" height="206" rx="10" fill="#FBF8F2"/>
+                            <use href="#mini-two" x="30" y="35"/><use href="#mini-one" x="119" y="35"/><use href="#mini-two" x="208" y="35"/><use href="#mini-one" x="30" y="133"/><use href="#mini-two" x="119" y="133"/><use href="#mini-one" x="208" y="133"/>
+                            <g stroke="#FBF8F2" stroke-width="3" paint-order="stroke"><g fill="#D7362B"><use href="#mini-heart" transform="translate(190 48) scale(1.2)"/><use href="#mini-star" transform="translate(41 205) scale(1.1)"/><use href="#mini-heart" transform="translate(279 206) scale(1.3)"/></g><g fill="#B98E62"><use href="#mini-star" transform="translate(106 47) scale(1.2)"/><use href="#mini-heart" transform="translate(219 107) scale(1.2)"/><use href="#mini-star" transform="translate(190 146) scale(1.1)"/></g></g></g></svg>
+                    </span>
+                    <span class="menu-text"><span><b data-i18n="home_menu_sticker">Sticker photo</b><small data-i18n="home_menu_sticker_sub">Small photos to decorate and stick anywhere</small></span><span class="material-symbols-outlined menu-go" aria-hidden="true">arrow_forward</span></span>
+                </button>
+            </nav>
+        </div>
+    </main>
+
+    <!-- Admin PIN Modal (Matches Image 2) -->
+    <div id="admin-modal" class="fixed inset-0 bg-gray-200/80 backdrop-blur-md z-[200] flex flex-col items-center justify-center opacity-0 pointer-events-none transition-all duration-300 p-4" onclick="if(event.target===this) hideAdminModal()">
+        <div class="bg-white rounded-[28px] shadow-2xl p-8 sm:p-9 max-w-[360px] w-full flex flex-col items-center border border-gray-100/90 relative transform transition-all duration-300 scale-95" id="admin-modal-card">
+            
+            <!-- Top Lock Icon with Neon Green Accent -->
+            <div class="w-14 h-14 bg-gray-950 rounded-2xl flex items-center justify-center mb-4 shadow-md">
+                <span class="material-symbols-outlined text-2xl text-accent-mint font-bold" style="font-variation-settings: 'FILL' 1;">lock</span>
+            </div>
+
+            <!-- Title & Subtitle -->
+            <h2 class="text-2xl font-bold text-gray-900 tracking-tight mb-1.5 text-center">Admin Access</h2>
+            <p class="text-xs text-gray-400 text-center mb-6 max-w-[240px] leading-relaxed">กรุณากรอก PIN 4 หลักเพื่อเข้าสู่ระบบควบคุมตู้</p>
+
+            <!-- PIN Input Box with Neon Green border -->
+            <div class="relative w-56 h-14 rounded-xl border-2 border-accent-mint bg-white flex items-center justify-center transition-all overflow-hidden cursor-text" id="admin-pin-box" onclick="document.getElementById('admin-pin').focus()">
+                <input type="password" id="admin-pin" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="••••"
+                    class="w-full h-full text-center text-gray-900 text-3xl font-mono tracking-[0.45em] bg-transparent border-0 outline-none focus:outline-none focus:ring-0 placeholder:text-gray-300 select-none cursor-text px-2"
+                    oninput="handlePinInput(this)" onkeydown="if(event.key==='Enter') submitAdminPin()">
+            </div>
+
+            <!-- Error message (if any) -->
+            <div id="admin-pin-error" class="text-accent-coral text-xs font-semibold mt-2 min-h-4 text-center opacity-0 transition-opacity"></div>
+
+            <!-- Submit Button -->
+            <button onclick="submitAdminPin()" id="btn-admin-submit" class="bg-gray-950 hover:bg-black text-white px-9 py-3.5 rounded-xl font-bold text-sm tracking-wide transition-all shadow-md mt-4 hover:scale-[1.02] active:scale-[0.98]">
+                เข้าสู่ระบบ
+            </button>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="fixed bottom-0 left-0 w-full p-4 sm:p-8 flex justify-between z-50 text-[10px] sm:text-xs font-medium text-gray-400">
+        <span id="footer-copyright-status" class="tracking-widest uppercase">© PHOTO BOOTH</span>
+        <div class="flex gap-6">
+            <a href="#" class="hover:text-gray-900 transition-colors">Privacy</a>
+            <a href="#" class="hover:text-gray-900 transition-colors">Terms</a>
+        </div>
+    </footer>
+
+    <script src="shared.js?v=3.4"></script>
+    <script src="/snow.js" defer></script>
+    <script>
+        // ===== Welcome motion (Analog Film) =====
+        (function initFilmWelcome() {
+            const title = document.getElementById('hero-title');
+            if (title) {
+                const text = title.textContent.trim();
+                title.textContent = '';
+                [...text].forEach((ch, i) => {
+                    const span = document.createElement('span');
+                    span.className = 'ch';
+                    span.style.setProperty('--i', i);
+                    span.setAttribute('aria-hidden', 'true');
+                    span.textContent = ch;
+                    title.appendChild(span);
+                });
+            }
+            const frames = [...document.querySelectorAll('#film-strip .frame')].sort((a, b) => a.dataset.n - b.dataset.n);
+            // Real photos uploaded from the admin page (kept in IndexedDB) replace the drawn placeholders.
+            const loadPhotos = () => new Promise((resolve) => {
+                try {
+                    const open = indexedDB.open('pb_kiosk', 1);
+                    open.onupgradeneeded = () => open.result.createObjectStore('kv');
+                    open.onerror = () => resolve(null);
+                    open.onsuccess = () => {
+                        const db = open.result;
+                        const req = db.transaction('kv', 'readonly').objectStore('kv').get('home_photos');
+                        req.onsuccess = () => { db.close(); resolve(req.result || null); };
+                        req.onerror = () => { db.close(); resolve(null); };
+                    };
+                } catch (_) { resolve(null); }
+            });
+            loadPhotos().then((photos) => {
+                if (!Array.isArray(photos)) {
+                    try { photos = JSON.parse(localStorage.getItem('kiosk_home_photos') || '[]'); } catch (_) { photos = []; }
+                }
+                frames.forEach((frame, i) => {
+                    if (typeof photos[i] !== 'string' || !photos[i].startsWith('data:image/')) return;
+                    // A full-size photo is far bigger than the frame; a small copy keeps the fades smooth.
+                    const src = new Image();
+                    src.onload = () => {
+                        const w = Math.min(560, src.naturalWidth), h = Math.round(src.naturalHeight * w / src.naturalWidth);
+                        const c = document.createElement('canvas'); c.width = w; c.height = h;
+                        c.getContext('2d').drawImage(src, 0, 0, w, h);
+                        c.toBlob((blob) => {
+                            const img = frame.querySelector('.img');
+                            img.style.backgroundImage = 'url("' + (blob ? URL.createObjectURL(blob) : photos[i]) + '")';
+                        }, 'image/jpeg', 0.85);
+                    };
+                    src.src = photos[i];
+                });
+            });
+        })();
+
+        // "Starting at ฿19": the cheapest package the kiosk actually sells (not shown in free event mode).
+        // The last known price is cached so the line still shows when the network is slow.
+        function renderPrice() {
+            const el = document.getElementById('film-price');
+            if (!el) return;
+            const minor = Number(localStorage.getItem('pb_min_price_minor'));
+            if (Kiosk.mode === 'event' || !(minor > 0)) { el.hidden = true; return; }
+            const dict = i18n[getLanguage()] || i18n.th;
+            el.textContent = dict.home_price.replace('{price}', formatBaht(minor));
+            el.hidden = false;
+        }
+        const baseSetLanguage = setLanguage;
+        window.setLanguage = (lang) => { baseSetLanguage(lang); renderPrice(); };
+        async function refreshMinPrice() {
+            if (Kiosk.mode === 'event') return renderPrice();
+            renderPrice();
+            try {
+                const result = await listPassOffers();
+                const prices = result.success ? result.offers.map((o) => Number(o.priceMinor)).filter((n) => n > 0) : [];
+                if (prices.length) {
+                    localStorage.setItem('pb_min_price_minor', String(Math.min(...prices)));
+                    renderPrice();
+                }
+            } catch (_) { /* keep the cached price */ }
+        }
+
+        // Phone prints (sticker frames): pictures customers finished on their phones print here while nobody
+        // is using the kiosk; the agent takes them from the server's queue for this kiosk.
+        function startPhonePrints() {
+            if (typeof window.PhotoboothPrinter?.printPhoneJobs !== 'function') return;
+            if (!String(Kiosk.paperMode || '').startsWith('thermal')) return;
+            let banner = null;
+            const poll = async () => {
+                if (document.hidden) return;
+                const printerConfig = JSON.parse(localStorage.getItem('kiosk_printer_config') || '{}');
+                const printerName = printerConfig.systemPrinterName || '';
+                // The same touch-up print.html gives this kiosk's own prints (same defaults), so phone prints are not darker.
+                const saved = JSON.parse(localStorage.getItem('kiosk_print_quality_settings') || '{}');
+                const adjust = {
+                    brightness: typeof saved.brightness === 'number' ? saved.brightness : (printerConfig.defaultBrightness || 116),
+                    contrast: typeof saved.contrast === 'number' ? saved.contrast : (printerConfig.defaultContrast || 108),
+                    sharpness: saved.sharpness || printerConfig.defaultSharpness || 'ultra',
+                };
+                const result = await window.PhotoboothPrinter.printPhoneJobs({ paperMode: Kiosk.paperMode, printerName, adjust }).catch(() => null);
+                if (!result || !result.printed) return;
+                if (typeof markPrinted === 'function') markPrinted(result.printed);
+                if (!banner) {
+                    banner = document.createElement('div');
+                    banner.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:80;background:#111;color:#fff;padding:14px 22px;border-radius:999px;font-weight:600;box-shadow:0 12px 30px rgba(0,0,0,.25)';
+                    document.body.appendChild(banner);
+                }
+                banner.textContent = 'พิมพ์รูปที่ส่งมาจากมือถือแล้ว รับที่ช่องกระดาษได้เลย';
+                banner.hidden = false;
+                setTimeout(() => { banner.hidden = true; }, 8000);
+            };
+            setTimeout(poll, 2500);
+            setInterval(poll, 12000);
+        }
+
+        // Postcards sent from phones print while this page is showing (the booth program decides when it is idle).
+        function startPostcardPrints() {
+            if (typeof window.PhotoboothPrinter?.printPostcards !== 'function') return;
+            const box = document.createElement('div');
+            box.setAttribute('role', 'status'); box.hidden = true;
+            box.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:80;background:#141210;color:#fff;padding:8px 22px;border-radius:999px;font:600 clamp(16px,1.6vw,24px)/1.4 Prompt,sans-serif;text-align:center;max-width:92vw';
+            document.body.appendChild(box);
+            const poll = async () => {
+                if (document.hidden) return;
+                const r = await window.PhotoboothPrinter.printPostcards().catch(() => null);
+                if (r?.off) return location.reload();
+                const text = !r || r.error ? '' : r.now ? `กำลังพิมพ์โปสการ์ด คิว ${r.now}`
+                    : r.waiting ? 'เครื่องพิมพ์โปสการ์ดยังไม่พร้อม กรุณาแจ้งพนักงาน คิวยังอยู่ครบ'
+                    : r.last?.status === 'printed' ? `โปสการ์ดคิว ${r.last.no} พิมพ์เสร็จแล้ว รับได้เลย`
+                    : r.last?.status === 'check' ? `โปสการ์ดคิว ${r.last.no} กรุณาให้พนักงานช่วยดู` : '';
+                box.textContent = text; box.hidden = !text;
+            };
+            setTimeout(poll, 3000);
+            setInterval(poll, 5000);
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            refreshMinPrice();
+            document.getElementById('film-notice').hidden = !Kiosk.homeNoticeEnabled;
+            // Themes published from the main kiosk: pull the newest set while nobody is using this one.
+            ThemePacks.installAll();
+            const syncThemes = () => ThemeSync.syncNow().catch(() => {});
+            setTimeout(syncThemes, 4000);
+            setInterval(syncThemes, 5 * 60 * 1000);
+            await closePrintPassAndClearCustomer();
+            Session.sessionId = crypto.randomUUID();
+            snapshotGifSetting();
+            await purgeExpiredFinalAssets();
+            new IdleTimer(120000, 'home.html').start();
+            startPhonePrints();
+            startPostcardPrints();
+
+            document.addEventListener('keydown', (e) => {
+                const modal = document.getElementById('admin-modal');
+                const isModalOpen = modal && !modal.classList.contains('pointer-events-none');
+                if (!isModalOpen) return;
+
+                if (e.key === 'Escape') {
+                    hideAdminModal();
+                    return;
+                }
+
+                const input = document.getElementById('admin-pin');
+                if (input && document.activeElement !== input) {
+                    if (/^[0-9]$/.test(e.key)) {
+                        if (input.value.length < 4) {
+                            input.value += e.key;
+                            handlePinInput(input);
+                        }
+                    } else if (e.key === 'Backspace') {
+                        input.value = input.value.slice(0, -1);
+                        handlePinInput(input);
+                    } else if (e.key === 'Enter') {
+                        submitAdminPin();
+                    }
+                }
+            });
+        });
+
+        // Every menu item goes through the same payment/redeem step, then into its own flow.
+        function openMenu(item) { startSession(item); }
+        function startSession(item = 'receipt') {
+            if (Kiosk.mode === 'event') {
+                window.location.href = MENU_PAGES[item]; // Skip payment!
+            } else {
+                // Redeem: PromptPay checkout (links to code entry) when enabled, else code entry only.
+                window.location.href = menuLink(Kiosk.promptPayEnabled ? 'buy.html' : 'payment.html', item);
+            }
+        }
+
+        // Phase 3: Secret Admin Trigger
+        let tapCount = 0;
+        let tapTimer = null;
+        function handleSecretTap() {
+            tapCount++;
+            clearTimeout(tapTimer);
+            if (tapCount >= 5) {
+                tapCount = 0;
+                showAdminModal();
+            } else {
+                tapTimer = setTimeout(() => { tapCount = 0; }, 2000);
+            }
+        }
+
+        function showAdminModal() {
+            const modal = document.getElementById('admin-modal');
+            const card = document.getElementById('admin-modal-card');
+            const input = document.getElementById('admin-pin');
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            modal.classList.add('opacity-100', 'pointer-events-auto');
+            if (card) {
+                card.classList.remove('scale-95');
+                card.classList.add('scale-100');
+            }
+            input.value = '';
+            setPinError('');
+            input.focus();
+            setTimeout(() => input.focus(), 50);
+            setTimeout(() => input.focus(), 150);
+        }
+
+        function hideAdminModal() {
+            const modal = document.getElementById('admin-modal');
+            const card = document.getElementById('admin-modal-card');
+            modal.classList.remove('opacity-100', 'pointer-events-auto');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            if (card) {
+                card.classList.remove('scale-100');
+                card.classList.add('scale-95');
+            }
+            setPinError('');
+        }
+
+        function handlePinInput(input) {
+            const val = input.value.replace(/[^0-9]/g, '').slice(0, 4);
+            input.value = val;
+            setPinError('');
+            if (val.length === 4) {
+                setTimeout(() => submitAdminPin(), 150);
+            }
+        }
+
+        function setPinError(msg) {
+            const err = document.getElementById('admin-pin-error');
+            if (!err) return;
+            if (msg) {
+                err.textContent = msg;
+                err.classList.remove('opacity-0');
+                err.classList.add('opacity-100');
+            } else {
+                err.textContent = '';
+                err.classList.add('opacity-0');
+                err.classList.remove('opacity-100');
+            }
+        }
+
+        let adminPinSubmitting = false;
+        async function submitAdminPin() {
+            const input = document.getElementById('admin-pin');
+            const pin = input.value;
+            if (!pin || pin.length < 4) {
+                setPinError('กรุณากรอก PIN ให้ครบ 4 หลัก');
+                return;
+            }
+            // The 4th digit auto-submits; Enter right after must not send a second attempt.
+            if (adminPinSubmitting) return;
+            adminPinSubmitting = true;
+            const btn = document.getElementById('btn-admin-submit');
+            if (btn) btn.textContent = 'กำลังตรวจสอบ...';
+            const ok = await adminVerifyPin(pin);
+            adminPinSubmitting = false;
+            if (btn) btn.textContent = 'เข้าสู่ระบบ';
+            if (ok) {
+                window.location.href = 'admin.html';
+            } else if (adminAuthError === 'pin_not_configured' || adminAuthError === 'pin_setup_required') {
+                // Brand-new kiosk: the first PIN is created on the admin page itself.
+                setPinError('ตู้นี้ยังไม่ได้ตั้ง PIN กำลังพาไปหน้าตั้ง PIN...');
+                setTimeout(() => { window.location.href = 'admin.html'; }, 1200);
+            } else {
+                const box = document.getElementById('admin-pin-box');
+                if (box) {
+                    box.classList.add('border-accent-coral', 'animate-pulse');
+                    setTimeout(() => box.classList.remove('border-accent-coral', 'animate-pulse'), 800);
+                }
+                setPinError(adminAuthError === 'pin_incorrect'
+                    ? 'PIN ไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง'
+                    : adminPinErrorText(adminAuthError));
+                input.value = '';
+                input.focus();
+            }
+        }
+    </script>
+</body>
+</html>

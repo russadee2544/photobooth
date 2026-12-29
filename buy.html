@@ -64,7 +64,7 @@
                     <span class="text-gray-500 text-sm font-medium">กำลังโหลดแพ็กเกจ...</span>
                 </div>
                 <div id="offers-list" class="flex flex-col gap-3"></div>
-                <a href="payment.html" class="text-center text-sm text-gray-500 hover:text-gray-900 mt-3 underline underline-offset-4">มีรหัส Redeem อยู่แล้ว</a>
+                <a id="have-code" href="payment.html" class="text-center text-sm text-gray-500 hover:text-gray-900 mt-3 underline underline-offset-4">มีรหัส Redeem อยู่แล้ว</a>
             </section>
 
             <!-- Step 2: QR -->
@@ -102,6 +102,7 @@
     <div id="flash-overlay" class="flash-overlay"></div>
 
     <script src="shared.js?v=3.4"></script>
+    <script src="/snow.js" defer></script>
     <script>
         const MESSAGES = {
             device_not_provisioned: 'ตู้นี้ยังไม่พร้อมรับชำระเงิน กรุณาเรียกพนักงาน',
@@ -114,7 +115,7 @@
             claim_failed: 'ชำระเงินแล้ว แต่เปิดสิทธิ์ไม่สำเร็จ กดลองใหม่ หรือเรียกพนักงาน (ไม่ต้องจ่ายซ้ำ)',
             kiosk_in_use: 'ตู้นี้กำลังใช้งานบัตรอื่น กรุณารอสักครู่แล้วกดลองใหม่'
         };
-        const OFFER_NAMES = { '2': 'พิมพ์ 2 ครั้ง', '5': 'พิมพ์ 5 ครั้ง', 'unlimited': 'พิมพ์ไม่จำกัด · ภายในวันนี้' };
+        const OFFER_NAMES = { '1': 'โปสการ์ด A6 1 ใบ', '2': 'พิมพ์ 2 ครั้ง', '5': 'พิมพ์ 5 ครั้ง', 'unlimited': 'พิมพ์ไม่จำกัด · ภายในวันนี้' };
         const POLL_MS = 2000;
 
         const $ = (id) => document.getElementById(id);
@@ -164,7 +165,7 @@
                 name.textContent = OFFER_NAMES[offer.quotaKind] || offer.quotaKind;
                 const sub = document.createElement('div');
                 sub.className = 'text-xs text-gray-500';
-                sub.textContent = `${offer.copies} ใบต่อการพิมพ์ 1 ครั้ง`;
+                sub.textContent = offer.quotaKind === '1' ? 'พิมพ์สี เลือกแบบได้' : `${offer.copies} ใบต่อการพิมพ์ 1 ครั้ง`;
                 label.append(name, sub);
                 const price = document.createElement('div');
                 price.className = 'text-2xl font-bold';
@@ -287,13 +288,14 @@
 
         document.addEventListener('DOMContentLoaded', () => {
             if (Kiosk.mode === 'event' && !isLocalPrototypeDemo()) {
-                window.location.replace('layout.html');
+                window.location.replace(menuPage());
                 return;
             }
             if (!Kiosk.promptPayEnabled) {
-                window.location.replace('payment.html');
+                window.location.replace(menuLink('payment.html'));
                 return;
             }
+            $('have-code').href = menuLink('payment.html');
             idleTimer = new IdleTimer(90000, 'home.html');
             idleTimer.start();
 
@@ -308,7 +310,7 @@
                 loadOffers();
             });
             $('retry-claim').addEventListener('click', () => { if (pendingCode) claimPaidCode(pendingCode); });
-            $('start-btn').addEventListener('click', () => { window.location.href = 'layout.html'; });
+            $('start-btn').addEventListener('click', () => { window.location.href = menuPage(); });
             window.addEventListener('pagehide', () => {
                 // Best effort: free the kiosk's open order if the page is left unpaid.
                 if (currentOrder && !pendingCode) cancelPaymentOrder(currentOrder.orderId);

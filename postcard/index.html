@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>ทำโปสการ์ดของคุณ</title>
+<!-- Customers make their postcard here after scanning the QR at the booth. #token = one card. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gilda+Display&family=Prompt:wght@400;500;600;700;800&family=Sriracha&display=swap">
+<style>
+:root{--paper:#F3EEE4;--card:#FBF8F2;--ink:#141210;--red:#C92F24}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.5 Prompt,sans-serif;min-height:100dvh;display:flex;flex-direction:column}
+header{padding:14px 18px 0;display:flex;align-items:center;gap:12px}header button{min-height:44px;background:none;border:0;color:inherit;font:inherit;text-decoration:underline;padding:0 6px 0 0}
+#dots{flex:1;display:flex;gap:6px}#dots i{flex:1;height:6px;border-radius:9px;background:#d5cbb8}#dots i.on{background:var(--red)}
+main{flex:1;padding:14px 18px 24px;max-width:520px;width:100%;margin:auto}h1{font-size:25px;line-height:1.35;margin:4px 0}p{margin:0 0 14px}
+.big{display:flex;align-items:center;justify-content:center;width:100%;min-height:62px;margin:10px 0;padding:8px 14px;font:700 19px/1.3 Prompt;text-align:center;border:3px solid var(--ink);border-radius:16px;background:var(--card);color:var(--ink);position:relative}
+.big.go{background:var(--red);color:#fff}.big:disabled{background:#cfc7b8;color:#5d5547}.big input{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:0}
+.big:focus-within,button:focus-visible{outline:4px solid #1f489f;outline-offset:2px}
+canvas,video.prev,#card{width:100%;display:block;border-radius:10px;background:#ddd5c5}video.prev{max-height:44vh}#card{border-radius:2px;box-shadow:0 6px 22px #0003}audio{width:100%}
+.frames{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}.frames button{padding:12px 10px;background:var(--card);border:3px solid #b9ae98;border-radius:16px;font:600 16px/1.35 Prompt;color:inherit}.frames button[aria-pressed=true]{border-color:var(--red);box-shadow:0 0 0 3px var(--red)}.frames img{width:100%;aspect-ratio:105/148;display:block;margin-bottom:8px;background:#ddd5c5;box-shadow:0 3px 10px #0003}.frames small{display:block;font-weight:400;font-size:14px}
+label.t{display:block;font-weight:600;margin:12px 0 4px}textarea{width:100%;font:400 18px/1.4 Sriracha,Prompt;padding:10px 12px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);resize:none}
+.chk{display:flex;gap:12px;align-items:flex-start;padding:12px;margin:12px 0;border:2px solid #b9ae98;border-radius:12px;background:var(--card)}.chk input{width:26px;height:26px;flex:none;accent-color:var(--red)}
+.msg{color:#a3170d;font-weight:600;min-height:1.5em}input[type=range]{width:100%;height:40px;accent-color:var(--red)}
+.state{text-align:center;padding-top:5vh}.no{display:inline-block;padding:4px 20px;border:3px solid var(--ink);border-radius:99px;background:var(--card);font-weight:700}.n{font:800 84px/1.3 Prompt;color:var(--red)}.n.word{font-size:58px}
+.state img{width:46%;margin:18px auto 0;display:block}
+</style></head><body>
+<header><button id="back" hidden>ย้อนกลับ</button><div id="dots"></div></header><main id="main"><p>กำลังเปิด…</p></main>
+<script src="/qrcode.min.js"></script>
+<script type="module">
+import { CARD_FRAMES, MAX_TEXT, fitMessage, messageFont, renderCard } from '../a6-draw.js';
+import { PHOTO, cardApi, clipType, jpeg, uploadClip } from '../postcard-api.js';
+const API = 'https://zualrdvvlcoexqrbedhl.supabase.co/functions/v1/postcard';
+const main = document.getElementById('main'), back = document.getElementById('back'), dots = document.getElementById('dots');
+const key = 'pb_postcard_token', store = { get: () => { try { return localStorage.getItem(key); } catch { return null; } }, set: (t) => { try { localStorage.setItem(key, t); } catch { /* private mode */ } } };
+let token = location.hash.slice(1); if (/^[0-9a-f]{64}$/.test(token)) store.set(token); else token = store.get() ?? '';
+const html = (h) => { main.innerHTML = h; return (s) => main.querySelector(s); };
+const raw = cardApi(API, token);
+async function call(op, body, type) {
+  try { return await raw(op, body, type); } catch (e) {
+    if (e.code === 'link_invalid') { show({ status: 'gone' }); e.shown = true; }
+    if (e.code === 'closed') { show(e.data); e.shown = true; }
+    throw e;
+  }
+}
+const why = (e) => ({ too_large: 'ไฟล์ใหญ่เกินไป ลองคลิปที่สั้นลง หรือถ่ายใหม่จากปุ่มนี้', clip_type: 'ใช้ไฟล์ชนิดนี้ไม่ได้ ลองคลิปอื่น', not_a_jpeg: 'เปิดรูปนี้ไม่ได้ ลองรูปอื่น' }[e.code] ?? (e.own ? e.message : 'สัญญาณหลุด ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง'));
+const whole = (s) => s.replace('พวงกุญแจ', '<span style="white-space:nowrap">พวงกุญแจ</span>');
+const own = (m) => Object.assign(new Error(m), { own: true });
+let v, img = null, step = 0, timer = 0, frame = 'classic';
+const loadImg = async (src) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.src = src instanceof Blob ? URL.createObjectURL(src) : src; await i.decode(); return i; };
+const viewer = () => `${location.origin}/card/#${v.cardId}`;
+const label = () => (!v.clip ? 'สแกนเก็บรูป' : v.clipType?.startsWith('audio') ? 'สแกนฟังเสียง' : 'สแกนดูวิดีโอ');
+const draw = (o) => renderCard({ insert: CARD_FRAMES[frame].insert, photo: img, text: v.draft.texts?.[0] ?? '', handwrite: !!v.draft.pen, qrUrl: v.keep ? viewer() : null, qrLabel: label(), ...o });
+
+const steps = [
+  () => { // photo
+    const $ = html(`<h1>เลือกรูปบนการ์ด</h1><p>รูปแนวนอนจะสวยที่สุด</p><canvas width="${PHOTO.w}" height="${PHOTO.h}"></canvas><div id="mv" hidden><label class="t" for="r">เลื่อนให้เห็นหน้า</label><input id="r" type="range" min="0" max="100" value="35"></div>
+      <label class="big">ถ่ายรูปใหม่<input type="file" accept="image/*" capture="user"></label><label class="big">เลือกรูปจากเครื่อง<input type="file" accept="image/*"></label><div class="msg" role="status"></div><button class="big go" id="n">ต่อไป</button>`);
+    const c = $('canvas'), x = c.getContext('2d'); let pic = null;
+    const paint = () => { const w = pic.naturalWidth, h = pic.naturalHeight, s = Math.max(PHOTO.w / w, PHOTO.h / h), k = $('#r').value / 100; x.fillStyle = '#fff'; x.fillRect(0, 0, PHOTO.w, PHOTO.h); x.drawImage(pic, (PHOTO.w - w * s) * k, (PHOTO.h - h * s) * k, w * s, h * s); };
+    if (img) x.drawImage(img, 0, 0, PHOTO.w, PHOTO.h); else { x.fillStyle = '#6b6252'; x.font = '600 60px Prompt'; x.textAlign = 'center'; x.fillText('ยังไม่มีรูป', PHOTO.w / 2, 440); } $('#n').disabled = !img;
+    main.querySelectorAll('input[type=file]').forEach((f) => { f.onchange = async () => { if (!f.files[0]) return; try { pic = await loadImg(f.files[0]); $('#mv').hidden = false; paint(); $('#n').disabled = false; $('.msg').textContent = ''; } catch { $('.msg').textContent = 'เปิดรูปนี้ไม่ได้ ลองรูปอื่น'; } }; });
+    $('#r').oninput = paint;
+    $('#n').onclick = async () => { if (pic) { $('#n').disabled = true; $('.msg').textContent = 'กำลังส่งรูป…'; try { const b = await jpeg(c); v = await call('photo', b, 'image/jpeg'); img = await loadImg(b); } catch (e) { if (!e.shown) { $('.msg').textContent = why(e); $('#n').disabled = false; } return; } } go(1); };
+  },
+  async () => { // frame
+    const $ = html(`<h1>เลือกแบบการ์ด</h1><p>พิมพ์บนกระดาษ A6 เหมือนกัน</p><div class="frames">${Object.entries(CARD_FRAMES).map(([k, f]) => `<button data-k="${k}"><img alt="">${whole(f.name)}<small>${whole(f.sub)}</small></button>`).join('')}</div><div class="msg" role="status"></div><button class="big go" id="n">ต่อไป</button>`);
+    const all = [...main.querySelectorAll('.frames button')], mark = () => all.forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === frame)); mark();
+    all.forEach((b) => { b.onclick = () => { frame = b.dataset.k; mark(); }; });
+    $('#n').onclick = async () => { $('#n').disabled = true; try { v = await call('save', { frame }); go(2); } catch (e) { if (!e.shown) { $('.msg').textContent = why(e); $('#n').disabled = false; } } };
+    for (const b of all) { const { canvas } = await draw({ insert: CARD_FRAMES[b.dataset.k].insert, handwrite: true, qrUrl: viewer() }); b.querySelector('img').src = canvas.toDataURL('image/jpeg', .8); }
+  },
+  () => { // clip
+    const $ = html(`<h1>ฝากคลิปไว้ใน QR ไหม</h1><p>ไม่เกิน 15 วินาที จะข้ามก็ได้</p><div id="p"></div><label class="big">อัดวิดีโอ<input type="file" accept="video/*" capture="user"></label><label class="big">เลือกคลิปหรือไฟล์เสียง<input type="file" accept="video/*,audio/*"></label><div class="msg" role="status"></div>${v.clip ? '<button class="big" id="d">เอาคลิปออก</button>' : ''}<button class="big go" id="n">${v.clip ? 'ต่อไป' : 'ข้าม ไม่ใส่คลิป'}</button>`);
+    const mine = $('.msg'), say = (s) => { mine.textContent = s; };
+    $('#n').onclick = () => go(3); if (v.clip) $('#d').onclick = async () => { try { v = await call('clip-remove'); go(2); } catch (e) { if (!e.shown) say(why(e)); } };
+    main.querySelectorAll('input').forEach((f) => { f.onchange = async () => {
+      const file = f.files[0]; if (!file) return; $('#n').disabled = true; back.disabled = true; say('กำลังตรวจคลิป…');
+      const m = document.createElement(clipType(file).startsWith('audio') ? 'audio' : 'video'); m.preload = 'metadata'; m.src = URL.createObjectURL(file);
+      const sec = await new Promise((r) => { m.onloadedmetadata = () => r(m.duration); m.onerror = () => r(NaN); setTimeout(() => r(NaN), 8000); });
+      try { if (Number.isNaN(sec)) throw own('เปิดคลิปนี้ไม่ได้ ลองคลิปอื่น'); if (sec > 15.9 && sec !== Infinity) throw own(`คลิปยาว ${Math.round(sec)} วินาที ต้องไม่เกิน 15`); say('กำลังส่งคลิป… อย่าเพิ่งปิดหน้านี้'); await uploadClip(call, file); v = await call('view'); go(2); }
+      catch (e) { if (!e.shown) { say(why(e)); $('#n').disabled = false; f.value = ''; } } finally { back.disabled = false; }
+    }; });
+    if (v.clip) { const m = document.createElement(v.clipType.startsWith('audio') ? 'audio' : 'video'); m.className = 'prev'; m.controls = m.playsInline = true; m.src = v.clip; $('#p').append(m); }
+  },
+  () => { // words
+    const d = v.draft, insert = CARD_FRAMES[frame].insert, $ = html(`<h1>อยากเขียนอะไรถึงใคร</h1><label class="chk"><input type="checkbox" id="pen"><span>เว้นว่างไว้ เขียนเองด้วยปากกาที่ร้าน</span></label><div id="w"><label class="t" for="t">ข้อความบนการ์ด</label><textarea id="t" rows="4" maxlength="${MAX_TEXT}"></textarea><div id="left"></div></div>
+      <label class="chk"><input type="checkbox" id="noqr"><span>ไม่เอา QR<br><small>ถ้าไม่ติ๊ก การ์ดจะมี QR และเก็บรูป${v.clip ? 'และคลิป' : ''}ไว้ 1 ปี ใครมีการ์ดก็เปิดดูได้</small></span></label><div class="msg" role="status"></div><button class="big go" id="n">ดูตัวอย่างการ์ด</button>`);
+    const t = $('#t'); t.value = d.texts?.[0] ?? ''; $('#pen').checked = !!d.pen; $('#noqr').checked = !!d.texts && !v.keep;      // the QR is there unless they said no
+    const fits = () => $('#pen').checked || !!fitMessage(t.value.trim(), insert), count = () => { $('#left').textContent = fits() ? `เหลืออีก ${MAX_TEXT - t.value.length} ตัวอักษร · ไม่เกิน 3 บรรทัด` : 'เกิน 3 บรรทัดแล้ว ลบบางคำออก'; }; t.oninput = count; void messageFont().then(count);
+    const pen = () => { $('#w').hidden = $('#pen').checked; }; $('#pen').onchange = pen; pen();
+    $('#n').onclick = async () => {
+      if (v.clip && $('#noqr').checked) { $('.msg').textContent = 'คลิปเปิดจาก QR เอาติ๊ก “ไม่เอา QR” ออก หรือกลับไปเอาคลิปออก'; return; }
+      await messageFont(); if (!fits()) { $('.msg').textContent = 'ข้อความเกิน 3 บรรทัด ลบบางคำออกก่อน'; return; }
+      $('#n').disabled = true; try { v = await call('save', { pen: $('#pen').checked || !t.value.trim(), keep: !$('#noqr').checked, texts: [t.value.trim()] }); go(4); } catch (e) { if (!e.shown) { $('.msg').textContent = why(e); $('#n').disabled = false; } }
+    };
+  },
+  async () => { // check and send
+    const $ = html('<h1>ตรวจก่อนส่งพิมพ์</h1><p>ส่งแล้วแก้ไม่ได้</p><img id="card" alt="ตัวอย่างโปสการ์ด"><div class="msg" role="status"></div><button class="big go" id="n" disabled>ส่งไปพิมพ์ที่ตู้</button>'), at = $('#card');
+    const { canvas, overflow } = await draw(); if (!main.contains(at)) return;
+    at.src = canvas.toDataURL('image/jpeg', .85); if (overflow) { $('.msg').textContent = 'ข้อความยาวเกินการ์ด กลับไปทำให้สั้นลง'; return; }
+    $('#n').disabled = false; $('#n').onclick = async () => { $('#n').disabled = back.disabled = true; $('.msg').textContent = 'กำลังส่ง…'; try { show(await call('send', await jpeg(canvas, .93), 'image/jpeg')); } catch (e) { if (!e.shown) { $('.msg').textContent = why(e); $('#n').disabled = false; } } finally { back.disabled = false; } };
+  },
+];
+function go(n) { step = n; back.hidden = n === 0; dots.innerHTML = steps.map((_, i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join(''); scrollTo(0, 0); void steps[n](); }
+back.onclick = () => go(step - 1);
+
+const card = (no, big, title, text) => `<div class="state"><span class="no">บัตรคิว ${no}</span><div class="n ${big.length > 2 ? 'word' : ''}">${big}</div><h1>${title}</h1><p>${text}</p>${img ? '<img alt="รูปบนการ์ดของคุณ">' : ''}<p class="msg" role="status"></p></div>`;
+let shown = '';
+function show(n) {
+  if (n.status === 'open') return; v = n; back.hidden = true; dots.innerHTML = ''; clearTimeout(timer);
+  const s = n.status, sig = [s, n.ahead, n.boothBusy].join();
+  if (sig !== shown) { shown = sig;
+    if (s === 'queued') html(n.ahead ? card(n.no, String(n.ahead), `รออีก ${n.ahead} คิว`, n.boothBusy ? 'ตอนนี้มีลูกค้าใช้ตู้อยู่ ปิดหน้านี้ได้ คิวไม่หาย' : 'ปิดหน้านี้ได้ คิวไม่หาย') : card(n.no, 'ถัดไป', 'คิวถัดไปคือคุณ', n.boothBusy ? 'รอลูกค้าที่ใช้ตู้อยู่ทำเสร็จก่อน' : 'จะเริ่มพิมพ์เมื่อตู้ว่าง'));
+    else if (s === 'printing') html(card(n.no, '…', 'กำลังพิมพ์การ์ดของคุณ', 'ไปรอรับที่ตู้ได้เลย'));
+    else if (s === 'printed') html(card(n.no, '✓', 'พิมพ์เสร็จแล้ว', 'รับการ์ดที่ตู้ได้เลย'));
+    else if (s === 'check') html(card(n.no, '!', 'ให้พนักงานช่วยดูที่ตู้', 'การพิมพ์สะดุด โค้ดของคุณยังไม่เสียสิทธิ์ แสดงบัตรคิวนี้ให้พนักงาน'));
+    else { const m = { expired: ['หมดเวลาแล้ว', 'สิทธิ์ยังอยู่ กรอกโค้ดเดิมที่ตู้เพื่อเริ่มใหม่'], cancelled: ['ยกเลิกคิวนี้แล้ว', 'สิทธิ์ยังอยู่ กรอกโค้ดเดิมที่ตู้เพื่อเริ่มใหม่'], gone: ['ลิงก์นี้ใช้ไม่ได้แล้ว', 'กรอกโค้ดเดิมที่ตู้เพื่อรับ QR ใหม่ งานที่ทำค้างไว้ยังอยู่'] }[s] ?? ['เปิดไม่ได้', 'กรุณาสแกน QR ที่ตู้อีกครั้ง']; html(`<div class="state"><h1>${m[0]}</h1><p>${m[1]}</p></div>`); }
+    const i = main.querySelector('.state img'); if (i) i.src = img.src;
+  }
+  if (['queued', 'printing', 'check'].includes(s)) timer = setTimeout(async () => { try { show(await call('view')); } catch (e) { if (e.shown) return; show(v); const m = main.querySelector('.msg'); if (m) m.textContent = 'สัญญาณหลุด คิวยังอยู่ กำลังลองใหม่'; return; } const m = main.querySelector('.msg'); if (m) m.textContent = ''; }, document.hidden ? 20000 : 5000);
+}
+async function start() {
+  if (!/^[0-9a-f]{64}$/.test(token)) return show({ status: 'gone' });
+  try { v = await call('view'); if (CARD_FRAMES[v.frame]) frame = v.frame; if (v.photo) img = await loadImg(v.photo).catch(() => null); if (v.status === 'open') go(img ? (v.draft.texts ? 4 : 1) : 0); else show(v); }
+  catch (e) { if (!e.shown) { const $ = html('<div class="state"><h1>ยังเชื่อมต่อไม่ได้</h1><p>ตรวจอินเทอร์เน็ต งานที่ทำไว้ยังอยู่</p><button class="big go">ลองอีกครั้ง</button></div>'); $('button').onclick = start; } }
+}
+addEventListener('hashchange', () => location.reload());
+start();
+</script></body></html>

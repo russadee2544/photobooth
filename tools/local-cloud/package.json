@@ -1,0 +1,7 @@
+{
+  "name": "postcard-local-cloud",
+  "private": true,
+  "type": "module",
+  "description": "Test only: runs the real migrations and edge functions on this computer. Never shipped to a booth.",
+  "dependencies": { "@electric-sql/pglite": "0.6.4" }
+}

@@ -1,0 +1,125 @@
+/* Screen theme "ณ บ้านใหม่ ไออุ่น", brand CI v3.0: olive, gold, cream, one typeface, krajood weave, palm-leaf light.
+   The booth program adds this file after a page's own styles when the theme is chosen in admin (agent/screen-theme.mjs).
+   Screen only: nothing here may change what is printed. Backgrounds, logo and weave come from the shop's brand folder.
+   Rules kept: no gold text on cream, no cream text on gold, no shadow or outline on letters, one logo, weave as a top strip only.
+   LINE Seed Sans TH: SIL Open Font License 1.1, https://seed.line.me */
+@font-face { font-family: 'LINE Seed Sans TH'; font-weight: 100 500; font-display: swap; src: url('/fonts/LINESeedSansTH_W_Rg.woff2') format('woff2'); }
+@font-face { font-family: 'LINE Seed Sans TH'; font-weight: 600 700; font-display: swap; src: url('/fonts/LINESeedSansTH_W_Bd.woff2') format('woff2'); }
+@font-face { font-family: 'LINE Seed Sans TH'; font-weight: 800 900; font-display: swap; src: url('/fonts/LINESeedSansTH_W_XBd.woff2') format('woff2'); }
+
+@media screen {
+html[data-theme=ioon] {
+    --olive: #4C5338; --panel: #5B6343; --gold: #D8B878; --gold-d: #96732F; --cream: #F7F3E8; --inkk: #2B2A1C; --sage: #D9DFC6; --box: rgba(32,28,18,.76);
+    --soft: #5F5B45; --lift: #FDFBF5; --hair: rgba(150,115,47,.45); --band: clamp(18px, 2.6vh, 40px); --alert: #9A3B26;
+    --paper: var(--cream); --card: var(--lift); --ink: var(--olive); --red: var(--panel); --tan: var(--gold); --film-red: var(--gold); --sepia: var(--gold-d);
+}
+/* ---- type */
+[data-theme=ioon] body, [data-theme=ioon] body *:not(.material-symbols-outlined):not(svg *) { font-family: 'LINE Seed Sans TH', sans-serif !important; text-shadow: none !important; }
+[data-theme=ioon] h1, [data-theme=ioon] h2 { font-weight: 800; letter-spacing: 0; }
+[data-theme=ioon] .code-input { letter-spacing: .3em; }
+
+/* ---- layer 1: paper with leaf light; layer 2: woven strip along the top edge */
+[data-theme=ioon], [data-theme=ioon] body { background: var(--cream) url(paper-wide.jpg) center / cover no-repeat fixed !important; color: var(--inkk); }
+@media (max-aspect-ratio: 1/1) { [data-theme=ioon], [data-theme=ioon] body { background-image: url(paper-tall.jpg) !important; } }
+[data-theme=ioon] body::before { content: ''; position: fixed; inset: 0 0 auto; height: var(--band); z-index: 140; pointer-events: none; background: url(weave.svg) left top / auto 100% repeat-x; }
+[data-theme=ioon] .bg-gradient-starter { display: none; }
+[data-theme=ioon] .kiosk-header { top: var(--band); }
+[data-theme=ioon] :is(main.pt-20, #decor-main) { padding-top: calc(5rem + var(--band)); }
+
+/* ---- colours of the shared utility classes */
+[data-theme=ioon] .text-gray-900, [data-theme=ioon] .text-gray-800 { color: var(--inkk); }
+[data-theme=ioon] :is(h1, h2, .kiosk-brand, .text-gray-900:is(h1, h2, h3)) { color: var(--olive); }
+[data-theme=ioon] :is(.text-gray-700, .text-gray-600, .text-gray-500, .text-gray-400) { color: var(--soft); }
+[data-theme=ioon] .text-gray-300 { color: #A79F82; }
+[data-theme=ioon] .hover\:text-gray-900:hover { color: var(--olive); }
+[data-theme=ioon] .text-green-600 { color: var(--olive); } [data-theme=ioon] .text-amber-500 { color: var(--gold-d); } [data-theme=ioon] .text-accent-coral { color: var(--alert); }
+[data-theme=ioon] :is(.bg-gray-900, .bg-gray-950) { background-color: var(--panel); color: var(--cream); }
+[data-theme=ioon] .bg-gray-900 .text-white { color: var(--cream); }
+[data-theme=ioon] :is(.bg-gray-100, .bg-gray-200) { background-color: var(--sage); }
+[data-theme=ioon] .bg-gray-300 { background-color: #CFCBB4; }
+[data-theme=ioon] main .bg-gray-50 { background-color: transparent; }
+[data-theme=ioon] .bg-accent-mint { background-color: var(--gold); color: var(--inkk); }
+[data-theme=ioon] :is(.border-gray-100, .border-gray-200, .border-gray-300) { border-color: var(--hair); }
+[data-theme=ioon] :is(.border-gray-900, .border-accent-mint) { border-color: var(--panel); }
+[data-theme=ioon] .bg-gradient-to-t { background-image: linear-gradient(to top, #F1ECDD 35%, rgba(241,236,221,0)) !important; }
+[data-theme=ioon] .spinner { border-color: var(--sage); border-top-color: var(--panel); }
+
+/* ---- buttons, panels, choices: flat, soft corners, thin gold line */
+[data-theme=ioon] .btn-modern { border-radius: 14px; font-weight: 700; }
+[data-theme=ioon] .btn-primary { background: var(--panel); color: var(--cream); box-shadow: 0 8px 20px rgba(76,83,56,.22); }
+[data-theme=ioon] .btn-primary:hover { background: var(--olive); }
+[data-theme=ioon] .btn-secondary { background: var(--lift); color: var(--olive); border-color: var(--hair); }
+[data-theme=ioon] .glass-panel { background: rgba(253,251,245,.88); border: 0; border-top: 6px solid var(--gold); border-radius: 18px; box-shadow: 0 18px 44px rgba(76,83,56,.16); }
+[data-theme=ioon] :is(.selection-card, .layout-format-summary, .offer-card, .qr-frame, .code-box, .tray-item, .filter-card) { background: var(--lift); border-color: var(--hair); border-radius: 14px; }
+[data-theme=ioon] #phone-panel { background: var(--lift); border-color: var(--hair); }
+[data-theme=ioon] :is(.selection-card, .filter-card).selected { background: var(--sage); border-color: var(--panel); box-shadow: 0 0 0 3px var(--panel); }
+[data-theme=ioon] .filter-card.selected::after { background-color: var(--panel); }
+[data-theme=ioon] .filter-label { background: transparent; color: var(--inkk); }
+[data-theme=ioon] :is(.layout-card-label, .layout-format-summary) :is(p, small, span) { color: var(--soft); }
+[data-theme=ioon] :is(.offer-card:hover, .offer-card:focus-visible, .code-box:focus-within) { border-color: var(--panel); box-shadow: 0 0 0 4px rgba(91,99,67,.16); }
+[data-theme=ioon] :is(.code-box.success, .qr-frame.paid) { border-color: var(--panel); box-shadow: 0 0 0 4px var(--sage); }
+[data-theme=ioon] .code-box.error { border-color: var(--alert); box-shadow: 0 0 0 4px rgba(154,59,38,.14); }
+[data-theme=ioon] .code-input { color: var(--olive); caret-color: var(--panel); box-shadow: none !important; outline: 0 !important; } [data-theme=ioon] .code-input::placeholder { color: #CFC8AE; }
+[data-theme=ioon] :is(.keypad, .keypad-more) button { background: #EBE6D3; color: var(--inkk); }
+[data-theme=ioon] .keypad button.letter { background: var(--sage); color: var(--olive); } [data-theme=ioon] .keypad button.fn { color: var(--soft); }
+[data-theme=ioon] :is(.keypad, .keypad-more) button:active { background: var(--gold); }
+[data-theme=ioon] .tpl-arrow { background: var(--panel); border-color: var(--panel); color: var(--cream); }
+[data-theme=ioon] .tpl-dots button { background: #CFC8AE; } [data-theme=ioon] .tpl-dots button.is-active { background: var(--panel); }
+[data-theme=ioon] .tray-tab { background: var(--lift); border-color: var(--hair); color: var(--soft); } [data-theme=ioon] .tray-tab.on, [data-theme=ioon] .stk .h:not(.del) { background: var(--panel); border-color: var(--panel); color: var(--cream); }
+
+/* ---- welcome: olive with leaf light, cream words, gold plates (olive 60 / gold 25 / cream 10 / ink 5) */
+html[data-theme=ioon]:has(body.home-film), [data-theme=ioon] body.home-film { background: var(--panel) url(olive-wide.jpg) center / cover no-repeat fixed !important; color: var(--cream); --ink: var(--cream); }
+@media (max-aspect-ratio: 1/1) { html[data-theme=ioon]:has(body.home-film), [data-theme=ioon] body.home-film { background-image: url(olive-tall.jpg) !important; } }
+[data-theme=ioon] .home-film .film-stage::before, [data-theme=ioon] .home-film .film-stage::after { display: none; }
+[data-theme=ioon] .home-film :is(.kiosk-brand, .film-title, .film-tagline, .film-meta, .lang-btn) { color: var(--cream); opacity: 1; }
+[data-theme=ioon] .home-film :is(header .text-gray-300, footer, footer a) { color: #D9D3BC; }
+[data-theme=ioon] .home-film .lang-btn.text-gray-400 { color: #D9D3BC; font-weight: 400; }
+[data-theme=ioon] .home-film .booth-sign { background: none; border: 0; box-shadow: none; padding: 0; color: var(--gold); }
+[data-theme=ioon] .home-film .booth-sign::after { display: none; }
+[data-theme=ioon] .home-film .booth-sign .sign-icon { font-size: 0 !important; width: clamp(92px, 15vmin, 210px); aspect-ratio: 99.36/127.68; background: url(logo-cream.svg) center / contain no-repeat; }
+[data-theme=ioon] .home-film .booth-sign b { font-size: clamp(1.6rem, 5.6vmin, 4rem); font-weight: 400; letter-spacing: .14em; color: var(--gold); }
+[data-theme=ioon] .home-film .booth-sign i { font-size: clamp(1.7rem, 6.4vmin, 4.6rem); font-weight: 800; letter-spacing: 0; line-height: 1.25; color: var(--cream); }
+[data-theme=ioon] .home-film .film-title { font-weight: 800; }
+[data-theme=ioon] .home-film .film-notice { background: var(--box); color: var(--gold); border: 0; border-radius: 14px; }
+[data-theme=ioon] .home-film .film-price { color: var(--gold); }
+/* menu cards: gold plate with ink words, cream picture side */
+[data-theme=ioon] .menu-card { background: linear-gradient(to right, var(--gold) 62%, rgba(216,184,120,0) 88%), var(--gold) url(gold.jpg) right top / cover; color: var(--inkk); border: 0; border-radius: 18px; box-shadow: 0 18px 40px rgba(32,28,18,.28); }
+[data-theme=ioon] .menu-card:active { transform: scale(.985); box-shadow: 0 6px 16px rgba(32,28,18,.3); }
+[data-theme=ioon] .menu-card .menu-art { border: 0; background: var(--cream) url(paper-wide.jpg) right top / 260% auto; }
+[data-theme=ioon] .menu-text b { font-weight: 800; } [data-theme=ioon] .menu-text small { opacity: 1; }
+[data-theme=ioon] .menu-card .film-price { color: var(--inkk); font-weight: 700; }
+[data-theme=ioon] .menu-card .menu-go { background: var(--olive); color: var(--cream); }
+[data-theme=ioon] .menu-art [fill='#D7362B'] { fill: var(--gold-d); } [data-theme=ioon] .menu-art [fill='#B98E62'] { fill: #8D9670; } [data-theme=ioon] .menu-art ellipse[fill='#141210'] { fill: var(--olive); }
+[data-theme=ioon] .strip::after { color: var(--gold-d); }
+/* original welcome page: one gold button */
+[data-theme=ioon] .film-cta { background: var(--gold); color: var(--inkk); border: 0; border-radius: 16px; box-shadow: 0 14px 32px rgba(32,28,18,.28); font-weight: 800; }
+[data-theme=ioon] .film-cta:is(:hover, :focus-visible) { background: #E2C68C; } [data-theme=ioon] .film-cta::before { display: none; }
+[data-theme=ioon] .film-counter { background: var(--box); color: var(--cream); border-radius: 8px; }
+
+/* ---- camera and dark pages */
+[data-theme=ioon] body.bg-gray-900 { background: #201C12 !important; color: var(--cream); }
+[data-theme=ioon] body.bg-gray-900 :is(.kiosk-brand, h1, h2, .text-white) { color: var(--cream); }
+[data-theme=ioon] body.bg-gray-900 :is(.text-gray-300, .text-gray-400, .text-gray-500) { color: #D9D3BC; }
+[data-theme=ioon] body.bg-gray-900 .text-accent-mint { color: var(--gold); } [data-theme=ioon] body.bg-gray-900 .text-accent-coral { color: #F0B49C; }
+[data-theme=ioon] body.bg-gray-900 .bg-gray-800 { background-color: var(--panel); }
+[data-theme=ioon] .countdown-num { display: grid; place-items: center; width: 1.5em; height: 1.5em; line-height: 1; border-radius: 50%; background: var(--box); color: var(--cream); font-weight: 800; }
+
+/* ---- postcard pages (a6.html, card-keys.js) and their own keyboard */
+[data-theme=ioon] body > header:has(#back) { padding-top: calc(var(--band) + .8em); }
+[data-theme=ioon] :is(.pick, .phoneqr .code) { border: 2px solid var(--hair); box-shadow: 0 10px 24px rgba(76,83,56,.14); color: var(--inkk); }
+[data-theme=ioon] .pick[aria-pressed=true] { background: var(--sage); border-color: var(--panel); outline: 3px solid var(--panel); outline-offset: 0; }
+[data-theme=ioon] #next { border: 0; border-radius: 16px; color: var(--cream); box-shadow: 0 10px 24px rgba(76,83,56,.26); }
+[data-theme=ioon] #next:disabled { background: #D6D0B9; color: #6B664F; }
+[data-theme=ioon] :is(#next, .pick):active { transform: scale(.98); box-shadow: none; }
+[data-theme=ioon] #back { border-color: var(--hair); color: var(--olive); }
+[data-theme=ioon] #dots i { border-color: var(--gold-d); } [data-theme=ioon] #dots i.on { background: var(--gold-d); border-color: var(--gold-d); }
+[data-theme=ioon] .cam { border-color: var(--panel); background: #201C12; } [data-theme=ioon] .cam :is(.pose, .rec) { background: var(--box); color: var(--cream); }
+[data-theme=ioon] .cam .num { -webkit-text-stroke: 0; }
+[data-theme=ioon] .cam .num:not(:empty)::before { content: ''; position: absolute; width: 1.5em; height: 1.5em; border-radius: 50%; background: var(--box); z-index: -1; } [data-theme=ioon] .cam .num { isolation: isolate; color: var(--cream); }
+html[data-theme=ioon] .kb { padding-top: calc(var(--band) + .6em); color: var(--inkk); background: var(--cream) url(paper-tall.jpg) center / cover; }
+html[data-theme=ioon] body .kb .kb-row .ch, html[data-theme=ioon] body .kb .kb-row .ch * { font-family: Sarabun,'Leelawadee UI',Prompt,sans-serif !important; }   /* loops: easier to read on the keys */
+html[data-theme=ioon] .kb .kb-box { border: 2px solid var(--panel); }
+html[data-theme=ioon] .kb .kb-row button { border: 1px solid var(--hair); box-shadow: 0 .12em 0 rgba(150,115,47,.5); }
+html[data-theme=ioon] .kb .kb-row :is(button:active, button.on, .go) { background: var(--panel); color: var(--cream); }
+html[data-theme=ioon] .kb .kb-ask button { border: 0; color: var(--cream); }
+}

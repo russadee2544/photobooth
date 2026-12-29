@@ -662,6 +662,50 @@
             </div>
         </div>
 
+        <!-- ======================== SCREEN THEME ======================== -->
+        <div id="theme-card" class="hidden bg-gray-800 rounded-2xl p-6 shadow-lg border border-gray-700">
+            <h2 class="text-xl font-bold mb-2 flex items-center gap-2"><span class="material-symbols-outlined text-accent-blue">palette</span>ธีมหน้าจอลูกค้า</h2>
+            <p class="text-sm text-gray-400 mb-4">เปลี่ยนสี ฟอนต์ และพื้นหลังของตู้นี้ตู้เดียว รูปที่พิมพ์ไม่เปลี่ยน · มีผลเมื่อเปิดหน้าถัดไป</p>
+            <label class="block text-sm"><b class="block mb-1">ธีมของตู้นี้</b><select id="screen-theme" onchange="saveScreenTheme(this.value)" class="w-full bg-white border border-gray-300 rounded-lg p-3 text-sm text-gray-900"></select></label>
+        </div>
+
+        <!-- ======================== MEMORY POSTCARD ======================== -->
+        <!-- Separate feature with its own printer (agent/postcards.mjs). Shown only when the kiosk program supports it. -->
+        <div id="postcard-card" class="hidden bg-gray-800 rounded-2xl p-6 shadow-lg border border-gray-700">
+            <h2 class="text-xl font-bold mb-2 flex items-center gap-2">
+                <span class="material-symbols-outlined text-accent-blue">mail</span>
+                โปสการ์ดความทรงจำ (A6)
+            </h2>
+            <p class="text-sm text-gray-400 mb-4">แยกจากการพิมพ์ใบเสร็จ · เปิดแล้วหน้าแรกจะเป็นเมนูให้ลูกค้าเลือก · ปิดแล้วตู้กลับเป็นหน้าเดิม</p>
+            <div id="postcard-test-note" class="hidden mb-4 rounded-xl border border-gray-700 p-3 text-sm">ระบบทดสอบ: งานพิมพ์ออกเป็นไฟล์ PDF ไม่ใช้กระดาษ</div>
+            <div class="grid sm:grid-cols-2 gap-3 mb-2">
+                <div class="bg-gray-900 rounded-xl p-4 border border-gray-700">
+                    <label class="block text-sm"><b class="block mb-1">รูปใบเสร็จ ออกเครื่องนี้</b>
+                        <select id="receipt-printer" onchange="saveReceiptPrinter(this.value)" class="w-full bg-white border border-gray-300 rounded-lg p-3 text-sm text-gray-900"></select></label>
+                    <p id="receipt-printer-state" class="text-sm my-2"></p>
+                    <button onclick="sendTestPrint()" class="border border-gray-500 rounded-lg px-3 py-2 font-bold text-sm">พิมพ์ใบเสร็จทดสอบ</button>
+                </div>
+                <div class="bg-gray-900 rounded-xl p-4 border border-gray-700">
+                    <label class="block text-sm"><b class="block mb-1">โปสการ์ด ออกเครื่องนี้</b>
+                        <select id="postcard-printer" onchange="savePostcard({ printerName: this.value })" class="w-full bg-white border border-gray-300 rounded-lg p-3 text-sm text-gray-900"></select></label>
+                    <p id="postcard-printer-state" class="text-sm my-2"></p>
+                    <button id="postcard-test" onclick="testPostcard()" class="border border-gray-500 rounded-lg px-3 py-2 font-bold text-sm">พิมพ์โปสการ์ดทดสอบ 1 ใบ</button>
+                </div>
+            </div>
+            <p class="text-xs text-gray-400 mb-4">ลูกค้าเลือกเมนูไหน ตู้ส่งไปเครื่องของเมนูนั้นเอง ใบเสร็จจะไม่ออกเครื่องโปสการ์ด ต่อพร้อมกันได้ทั้งสองเครื่อง</p>
+            <label class="flex items-center justify-between gap-4 bg-gray-900 rounded-xl p-4 border border-gray-700 mb-3 cursor-pointer">
+                <span><b class="block">เปิดใช้โปสการ์ด</b><span class="text-xs text-gray-400">เลือกเครื่องพิมพ์ให้ครบทั้งสองเครื่องก่อน</span></span>
+                <input id="postcard-enabled" type="checkbox" class="w-6 h-6" onchange="savePostcard({ enabled: this.checked })"></label>
+            <label class="flex items-center justify-between gap-4 bg-gray-900 rounded-xl p-4 border border-gray-700 mb-4 cursor-pointer">
+                <span><b class="block">ให้ทำผ่านมือถือได้</b><span class="text-xs text-gray-400">ลูกค้าสแกน QR ทำในมือถือ ตู้พิมพ์ตามคิวเมื่อไม่มีคนใช้ตู้</span></span>
+                <input id="postcard-phone" type="checkbox" class="w-6 h-6" onchange="savePostcard({ phone: this.checked })"></label>
+            <div class="flex items-center justify-between mt-6 mb-2"><b>คิววันนี้</b><button onclick="loadPostcard()" class="text-sm underline">รีเฟรช</button></div>
+            <div id="postcard-board" class="text-sm"></div>
+            <div class="flex items-center justify-between mt-6 mb-2"><b>พิมพ์ทดแทน</b><button id="postcard-history-btn" onclick="loadPostcardHistory()" class="border border-gray-500 rounded-lg px-3 py-2 font-bold text-sm">ดูการ์ดใน 1 ชั่วโมงล่าสุด</button></div>
+            <p class="text-gray-400 text-sm mb-3">ใช้เมื่อระบบนับว่าพิมพ์แล้วแต่การ์ดไม่ออกหรือเสีย เช่น กระดาษหมด ลูกค้าไม่ต้องถ่ายใหม่และไม่เสียสิทธิ์เพิ่ม ต้องสั่งภายใน 1 ชั่วโมงหลังพิมพ์ จากนั้นรูปจะถูกลบ</p>
+            <div id="postcard-history" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm"></div>
+        </div>
+
         <!-- ======================== iPAD CUSTOMER SCREEN ======================== -->
         <!-- Shown only on a PC kiosk whose program supports it (agent/remote-screen.mjs). -->
         <div id="remote-screen-card" class="hidden bg-gray-800 rounded-2xl p-6 shadow-lg border border-gray-700">
@@ -805,7 +849,32 @@
 
             <!-- One column per package: create, see and print its own codes -->
             <p id="rc-summary" class="text-xs text-gray-400 mb-3"></p>
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div id="rc-columns" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <section id="rc-1-section" class="hidden bg-gray-900 border border-gray-700 rounded-xl p-4 flex flex-col gap-3">
+                    <div class="flex items-baseline justify-between gap-2">
+                        <div>
+                            <h3 class="text-lg font-bold text-white">โปสการ์ด 1 ใบ</h3>
+                            <p class="text-[11px] text-gray-400">ใช้กับโปสการ์ดเท่านั้น</p>
+                        </div>
+                        <span id="rc-1-available" class="text-2xl font-bold text-accent-mint">-</span>
+                    </div>
+                    <p id="rc-1-stats" class="text-[11px] text-gray-400">-</p>
+                    <div class="flex gap-2">
+                        <input id="rc-1-make" type="number" min="1" max="500" value="20" aria-label="จำนวนโค้ดที่จะสร้าง" class="w-20 bg-gray-800 border border-gray-600 rounded-lg p-2 text-white text-sm">
+                        <button id="rc-1-make-btn" onclick="handleGenerateKind('1')" class="flex-1 bg-accent-mint text-gray-900 py-2 rounded-lg font-bold text-sm flex items-center justify-center gap-1 hover:bg-green-400 transition-colors">
+                            <span class="material-symbols-outlined text-base">add_circle</span> สร้างโค้ด
+                        </button>
+                    </div>
+                    <div class="flex gap-2">
+                        <input id="rc-1-print" type="number" min="1" max="100" value="5" aria-label="จำนวนโค้ดที่จะพิมพ์" class="w-20 bg-gray-800 border border-gray-600 rounded-lg p-2 text-white text-sm">
+                        <button id="rc-1-print-btn" onclick="handlePrintKind('1')" class="flex-1 bg-gray-700 text-white py-2 rounded-lg font-bold text-sm flex items-center justify-center gap-1 hover:bg-gray-600 transition-colors">
+                            <span class="material-symbols-outlined text-base">print</span> พิมพ์โค้ดใหม่
+                        </button>
+                    </div>
+                    <div id="rc-1-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-1.5 text-center max-h-56 overflow-y-auto no-scrollbar bg-gray-950/40 rounded-lg p-2">
+                        <span class="text-gray-500 text-xs col-span-full">Loading...</span>
+                    </div>
+                </section>
                 <section class="bg-gray-900 border border-gray-700 rounded-xl p-4 flex flex-col gap-3">
                     <div class="flex items-baseline justify-between gap-2">
                         <div>
@@ -1054,6 +1123,18 @@
     <script src="template-engine.js?v=2.3"></script>
     <script src="look-engine.js?v=1"></script>
     <script src="shared.js?v=3.4"></script>
+    <script type="module">
+        import { CARD_FRAMES, renderCard } from './a6-draw.js';
+        // The test card: a drawn picture with a frame line 5 mm from the edges, to see how the printer cuts the borders.
+        window.postcardSample = async () => {
+            const p = document.createElement('canvas'); p.width = 1240; p.height = 850; const x = p.getContext('2d');
+            ['#d7362b', '#ffc928', '#4c5338', '#3f8fd6', '#f2b8a0', '#141210'].forEach((c, i) => { x.fillStyle = c; x.fillRect(i * 207, 0, 207, 850); });
+            x.fillStyle = '#fff'; x.fillRect(320, 330, 600, 190); x.fillStyle = '#141210'; x.font = '700 90px Prompt'; x.textAlign = 'center'; x.fillText('ทดสอบพิมพ์', 620, 455);
+            const { canvas } = await renderCard({ insert: CARD_FRAMES.classic.insert, photo: p, handwrite: true, qrUrl: location.origin, qrLabel: 'ทดสอบ QR' });
+            const c = canvas.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.strokeStyle = '#141210'; c.lineWidth = 2; c.strokeRect(59, 59, canvas.width - 118, canvas.height - 118);
+            return canvas.toDataURL('image/jpeg', .93);
+        };
+    </script>
     <script>
         function initAdmin() {
             updateUI();
@@ -1780,7 +1861,7 @@
         let allRedeemCodes = [];
         let lastBatchId = null;
 
-        const REDEEM_KINDS = ['2', '5', 'unlimited'];
+        const REDEEM_KINDS = ['1', '2', '5', 'unlimited'];      // '1' = postcard code, shown when postcards are on
         const kindOf = (c) => (c.quota_kind === 'unlimited' ? 'unlimited' : String(c.print_limit || ''));
         const isUsedUp = (c) => c.is_used || (c.quota_kind !== 'unlimited' && c.used_prints >= c.print_limit);
 
@@ -1887,7 +1968,7 @@
                 ctx.fillText(String(c.code).split('').join(' '), mid, y + 115 * k);
                 ctx.font = font(600, 15, '"Prompt", sans-serif');
                 ctx.fillText(c.quota_kind === 'unlimited' ? 'แพ็กเกจ Unlimited (ทั้งวันที่เริ่มใช้)'
-                    : `แพ็กเกจพิมพ์ ${c.print_limit || '?'} ครั้ง`, mid, y + 160 * k);
+                    : c.print_limit === 1 ? 'โปสการ์ดความทรงจำ A6 · 1 ใบ' : `แพ็กเกจพิมพ์ ${c.print_limit || '?'} ครั้ง`, mid, y + 160 * k);
                 ctx.font = font(400, 12.5, '"Prompt", sans-serif');
                 ctx.fillText('แตะหน้าจอตู้ แล้วกรอกโค้ดนี้เพื่อเริ่มถ่าย', mid, y + 182 * k);
                 ctx.fillText(`ใช้ได้ถึง ${c.expires_at ? new Date(c.expires_at).toLocaleDateString('th-TH') : '30 วันหลังออกโค้ด'} · ใช้ได้ที่ตู้นี้เท่านั้น`, mid, y + 200 * k);
@@ -2129,11 +2210,120 @@
             saved.deviceName = name;
             localStorage.setItem('kiosk_printer_config', JSON.stringify(saved));
             if (window.PhotoboothDevice && typeof window.PhotoboothDevice.setPrinterName === 'function') {
-                window.PhotoboothDevice.setPrinterName({ printerName: name }).catch(function() {});
+                return window.PhotoboothDevice.setPrinterName({ printerName: name }).then(function(r) { if (r && r.error === 'same_printer') showToast(postcardError(r)); return r; }).catch(function() { return null; });
             }
         }
 
         // ---- iPad as the customer screen (PC kiosk program only) ----
+        // ---- memory postcards
+        var postcardErrors = { receipt_printer_required: 'เลือกเครื่องพิมพ์ใบเสร็จก่อน', same_printer: 'ใบเสร็จกับโปสการ์ดต้องเป็นคนละเครื่อง', admin_capability_required: 'กรุณาใส่ PIN ใหม่', printer_required: 'เลือกเครื่องพิมพ์โปสการ์ดก่อน', printer_unavailable: 'ไม่พบเครื่องพิมพ์นี้ ตรวจสายและเปิดเครื่อง',
+            paper_size_missing: 'เครื่องพิมพ์นี้ไม่มีขนาด A6 ในไดรเวอร์', stuck_in_printer: 'งานค้างในเครื่องพิมพ์ ตรวจกระดาษและหมึก', busy: 'กำลังพิมพ์งานอื่นอยู่ รอสักครู่', not_possible: 'สถานะคิวเปลี่ยนไปแล้ว', too_late: 'เกิน 1 ชั่วโมงแล้ว ระบบลบรูปไปแล้ว', config_write_failed: 'บันทึกไม่สำเร็จ' };
+        function postcardError(r) { return postcardErrors[r && r.error] || 'ไม่สำเร็จ: ' + ((r && r.error) || 'network_error'); }
+        function showPrinterState(id, name, h) {
+            var p = document.getElementById(id), s = (h && h.state) || 'unknown';
+            var why = { no_paper: 'กระดาษหมด', no_toner: 'หมึกหมด', door_open: 'ฝาเปิดอยู่', paper_jam: 'กระดาษติด', low_paper: 'กระดาษใกล้หมด', low_toner: 'หมึกใกล้หมด' }[h && h.detail];
+            p.textContent = !name ? 'ยังไม่ได้เลือก' : { ready: '● พร้อม', busy: '● กำลังพิมพ์', offline: '● ไม่ได้ต่อหรือปิดเครื่องอยู่', error: '● มีปัญหา', unknown: '● Windows ไม่บอกสถานะ' }[s] + (why ? ' · ' + why : '');
+            p.style.color = !name || s === 'offline' || s === 'error' ? '#c0271c' : s === 'unknown' ? '' : '#15803d';
+        }
+        function fillPrinters(id, names, chosen) {
+            var select = document.getElementById(id);
+            select.replaceChildren(new Option('เลือกเครื่องพิมพ์', ''));
+            names.concat(chosen && names.indexOf(chosen) < 0 ? [chosen] : []).forEach(function (n) { select.add(new Option(n, n)); });
+            select.value = chosen;
+        }
+        async function saveReceiptPrinter(name) {
+            if (!name) return loadPostcard();
+            var before = localStorage.getItem('kiosk_printer_config'), r = await rememberSystemPrinter(name);
+            if (!r || !r.success) { if (before) localStorage.setItem('kiosk_printer_config', before); else localStorage.removeItem('kiosk_printer_config'); }
+            showToast(r && r.success ? 'บันทึกเครื่องพิมพ์ใบเสร็จแล้ว' : postcardError(r));
+            loadInstalledPrinters(); loadPostcard();
+        }
+        async function loadScreenTheme() {
+            var d = window.PhotoboothDevice, r = d && typeof d.getScreenTheme === 'function' ? await d.getScreenTheme().catch(function () { return null; }) : null;
+            if (!r || !r.success) return;
+            var select = document.getElementById('screen-theme');
+            select.replaceChildren(); Object.keys(r.themes).forEach(function (k) { select.add(new Option(r.themes[k], k)); }); select.value = r.theme;
+            document.getElementById('theme-card').classList.remove('hidden');
+        }
+        async function saveScreenTheme(theme) {
+            var r = await window.PhotoboothDevice.setScreenTheme({ theme: theme }).catch(function () { return null; });
+            showToast(r && r.success ? 'เปลี่ยนธีมแล้ว กลับหน้าแรกเพื่อดู' : 'เปลี่ยนธีมไม่สำเร็จ ออกจากแอดมินแล้วเข้าใหม่'); loadScreenTheme();
+        }
+        async function loadPostcard() {
+            if (!window.PhotoboothDevice || typeof window.PhotoboothDevice.getPostcardAdmin !== 'function') return;
+            var r = await window.PhotoboothDevice.getPostcardAdmin();
+            if (!r || !r.success) return;
+            document.getElementById('postcard-card').classList.remove('hidden');
+            document.getElementById('postcard-test-note').classList.toggle('hidden', !r.test);
+            document.getElementById('postcard-enabled').checked = r.enabled;
+            document.getElementById('rc-1-section').classList.toggle('hidden', !r.enabled);
+            document.getElementById('rc-columns').classList.toggle('lg:grid-cols-3', !r.enabled);
+            document.getElementById('rc-columns').classList.toggle('sm:grid-cols-2', r.enabled);
+            var phone = document.getElementById('postcard-phone');
+            phone.checked = r.phoneSwitch; phone.disabled = !r.enabled;
+            // A booth set up before postcards existed may know its receipt printer only on this page.
+            var receipt = r.receiptPrinterName || (JSON.parse(localStorage.getItem('kiosk_printer_config') || '{}').systemPrinterName) || '';
+            fillPrinters('receipt-printer', r.printers, receipt); showPrinterState('receipt-printer-state', receipt, r.receiptState);
+            fillPrinters('postcard-printer', r.printers, r.printerName); showPrinterState('postcard-printer-state', r.printerName, r.cardState);
+            renderPostcardBoard(r);
+        }
+        function renderPostcardBoard(r) {
+            var box = document.getElementById('postcard-board'); box.replaceChildren();
+            var line = function (text) { var p = document.createElement('p'); p.className = 'text-gray-400 mb-2'; p.textContent = text; box.append(p); };
+            if (!r.board) return line('ยังอ่านคิวไม่ได้ ตรวจอินเทอร์เน็ต');
+            var tickets = r.board.tickets;
+            line('พิมพ์แล้ววันนี้ ' + r.board.printedToday + ' ใบ' + (tickets.length ? '' : ' · ไม่มีคิวค้าง'));
+            if (!r.enabled && tickets.some(function (t) { return t.status === 'queued'; })) line('ปิดโปสการ์ดอยู่ คิวด้านล่างจะยังไม่พิมพ์จนกว่าจะเปิดใหม่ หรือกดยกเลิกเพื่อคืนสิทธิ์');
+            tickets.forEach(function (t) {
+                var row = document.createElement('div'); row.className = 'flex flex-wrap items-center gap-2 border-t border-gray-700 py-3';
+                var name = document.createElement('span'); name.className = 'flex-1';
+                name.textContent = 'คิว ' + t.no + ' · ' + (t.reprint ? 'พิมพ์ทดแทน · ' : '') + (t.channel === 'phone' ? 'มือถือ' : 'ที่ตู้') + ' · ' + { open: 'กำลังทำ', queued: 'รอพิมพ์', printing: 'กำลังพิมพ์', check: 'ต้องตรวจ: การ์ดออกมาครบไหม' }[t.status];
+                row.append(name);
+                var cancel = ['cancel', t.reprint ? 'ไม่พิมพ์ทดแทนแล้ว' : 'ยกเลิก คืนสิทธิ์'];
+                (t.status === 'check' ? [['came_out', 'ออกมาแล้ว'], ['reprint', 'ไม่ออก พิมพ์ใหม่'], cancel] : t.status === 'queued' ? [cancel] : []).forEach(function (a) {
+                    var b = document.createElement('button'); b.className = 'border border-gray-500 rounded-lg px-3 py-2 font-bold'; b.textContent = a[1];
+                    b.onclick = async function () { b.disabled = true; var d = await window.PhotoboothDevice.decidePostcard({ ticketId: t.ticketId, action: a[0] }); showToast(d && d.success ? 'บันทึกคิว ' + t.no + ' แล้ว' : postcardError(d)); loadPostcard(); };
+                    row.append(b);
+                });
+                box.append(row);
+            });
+        }
+        async function loadPostcardHistory() {
+            var box = document.getElementById('postcard-history'), r = await window.PhotoboothDevice.getPostcardHistory();
+            if (!r || !r.success) return showToast(postcardError(r));
+            box.replaceChildren();
+            if (!r.cards.length) { var none = document.createElement('p'); none.className = 'text-gray-400 col-span-full'; none.textContent = 'ไม่มีการ์ดที่พิมพ์ใน 1 ชั่วโมงล่าสุด'; box.append(none); }
+            r.cards.forEach(function (c) {
+                var cell = document.createElement('div'); cell.className = 'postcard-old border border-gray-700 rounded-xl p-2 flex flex-col gap-2';
+                var img = document.createElement('img'); img.loading = 'lazy'; img.alt = 'การ์ดคิว ' + c.no; img.className = 'w-full rounded-lg bg-white'; img.style.aspectRatio = '1240 / 1748'; if (c.url) img.src = c.url;
+                var name = document.createElement('span'); name.textContent = 'คิว ' + c.no + ' · ' + new Date(c.printedAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.' + (c.reprints ? ' · ทดแทนแล้ว ' + c.reprints + ' ครั้ง' : '');
+                var b = document.createElement('button'); b.className = 'border border-gray-500 rounded-lg px-3 py-2 font-bold'; b.textContent = 'พิมพ์ทดแทน';
+                b.onclick = async function () {      // two presses, so a slip of the finger wastes no paper
+                    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'ยืนยันพิมพ์คิว ' + c.no; setTimeout(function () { delete b.dataset.sure; if (!b.disabled) b.textContent = 'พิมพ์ทดแทน'; }, 5000); return; }
+                    b.disabled = true;
+                    var d = await window.PhotoboothDevice.decidePostcard({ ticketId: c.ticketId, action: 'reprint' });
+                    showToast(d && d.success ? 'สั่งพิมพ์ทดแทนคิว ' + c.no + ' แล้ว ดูผลที่คิวด้านบน' : postcardError(d));
+                    loadPostcard(); loadPostcardHistory();
+                };
+                cell.append(img, name, b); box.append(cell);
+            });
+        }
+        async function savePostcard(change) {
+            var receipt = document.getElementById('receipt-printer').value;
+            if (change.enabled && receipt) await rememberSystemPrinter(receipt);
+            var r = await window.PhotoboothDevice.setPostcard(change);
+            showToast(!r || !r.success ? postcardError(r) : r.warning === 'no_color' ? 'บันทึกแล้ว แต่ Windows บอกว่าเครื่องนี้พิมพ์สีไม่ได้ ลองพิมพ์ทดสอบ ถ้าออกขาวดำให้เลือกชื่ออื่นของเครื่องเดียวกัน' : 'บันทึกโปสการ์ดแล้ว');
+            loadPostcard();
+        }
+        async function testPostcard() {
+            var button = document.getElementById('postcard-test'); button.disabled = true; showToast('กำลังส่งงานพิมพ์ทดสอบ');
+            try {
+                var r = await window.PhotoboothPrinter.testPostcard({ dataUrl: await window.postcardSample() });
+                showToast(r && r.success ? (r.file ? 'สร้างไฟล์ PDF ทดสอบแล้ว' : 'พิมพ์ทดสอบแล้ว ตรวจการ์ดที่เครื่องพิมพ์') : postcardError(r));
+            } finally { button.disabled = false; }
+        }
+        setInterval(function () { if (!document.hidden && !document.getElementById('postcard-card').classList.contains('hidden') && document.activeElement !== document.getElementById('postcard-printer') && document.activeElement !== document.getElementById('receipt-printer')) loadPostcard(); }, 15000);
+
         var remoteScreen = null;
         var remotePairTimer = null;
         function drawQr(el, text) {
@@ -2274,6 +2464,7 @@
             loadInstalledPrinters();
             loadPrintTransport();
             loadRemoteScreen();
+            loadPostcard(); loadScreenTheme();
 
             // Load quality defaults
             var qMode = saved.defaultPrintQualityMode || 'hd';

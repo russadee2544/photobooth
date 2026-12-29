@@ -167,6 +167,7 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         app: resolve(import.meta.dirname, 'app.html'),
+        a6: resolve(import.meta.dirname, 'a6.html'),
         home: resolve(import.meta.dirname, 'home.html'),
         layout: resolve(import.meta.dirname, 'layout.html'),
         capture: resolve(import.meta.dirname, 'capture.html'),
@@ -182,6 +183,9 @@ export default defineConfig({
         dashboard: resolve(import.meta.dirname, 'dashboard.html'),
         templateEditor: resolve(import.meta.dirname, 'template-editor.html'),
         studio: resolve(import.meta.dirname, 'studio/index.html'),
+        homeMenu: resolve(import.meta.dirname, 'home-menu.html'),
+        postcardPhone: resolve(import.meta.dirname, 'postcard/index.html'),
+        postcardCard: resolve(import.meta.dirname, 'card/index.html'),
         phone: resolve(import.meta.dirname, 'phone/index.html'),
         download: resolve(import.meta.dirname, 'dl.html'),
       },

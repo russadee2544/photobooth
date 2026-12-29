@@ -143,7 +143,7 @@
             </button>
             <div id="pass-ready" class="hidden mt-2 text-center" style="width:100%" aria-live="polite">
                 <p id="pass-summary" class="text-xl font-bold text-gray-900 mb-4"></p>
-                <button type="button" id="start-btn" onclick="window.location.href='layout.html'" class="btn-modern btn-primary text-xl py-6 shadow-xl" style="width:100%;font-weight:700">เริ่มถ่าย <span class="material-symbols-outlined">east</span></button>
+                <button type="button" id="start-btn" onclick="window.location.href=menuPage()" class="btn-modern btn-primary text-xl py-6 shadow-xl" style="width:100%;font-weight:700">เริ่มถ่าย <span class="material-symbols-outlined">east</span></button>
             </div>
 
             <!-- Loading state -->
@@ -207,11 +207,12 @@
             // Event mode skip
             const demoMode = isLocalPrototypeDemo();
             if (Kiosk.mode === 'event' && !demoMode) {
-                window.location.replace('layout.html');
+                window.location.replace(menuPage());
                 return;
             }
 
             new IdleTimer(60000, 'home.html').start();
+            document.getElementById('buy-link').href = menuLink('buy.html');
             document.getElementById('buy-link').classList.toggle('hidden', !Kiosk.promptPayEnabled);
 
             const input = document.getElementById('code-input');
@@ -363,7 +364,11 @@
 
             btn.style.display = 'none';   // .btn-modern's inline-flex beats .hidden
             input.disabled = true;
-            document.getElementById('pass-summary').textContent = printPassMessage(result.pass);
+            // A code for the other product still works: say so and open the right page.
+            const item = passItem(result.pass), other = item !== menuItem();
+            document.getElementById('pass-summary').textContent = (other ? (item === 'postcard' ? 'รหัสนี้เป็นรหัสโปสการ์ด · ' : 'รหัสนี้ใช้กับรูปใบเสร็จ · ') : '') + printPassMessage(result.pass);
+            document.getElementById('start-btn').onclick = () => { window.location.href = MENU_PAGES[item]; };
+            if (other) document.getElementById('start-btn').firstChild.textContent = item === 'postcard' ? 'ไปทำโปสการ์ด ' : 'ไปถ่ายรูปใบเสร็จ ';
             document.getElementById('pass-ready').classList.remove('hidden');
             document.getElementById('start-btn').focus();
         }

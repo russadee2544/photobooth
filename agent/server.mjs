@@ -12,7 +12,10 @@ import { APP_ROOT, CONFIG_FILE, DATA_DIR, JOBS_FILE, WEB_ROOT } from './paths.mj
 import { protect, unprotect } from './dpapi.mjs';
 import { createJournal } from './jobs.mjs';
 import { createPrintService, decodeSlip } from './print-pass.mjs';
-import { listPrinters, printerHealth, printImage as printViaDriver, printImageEscPos, printImagesEscPos, RECEIPT_DOTS } from './printer-win.mjs';
+import { SCREEN_THEMES, dress, screenTheme } from './screen-theme.mjs';
+import { receiptPrinter, samePrinter } from './two-printers.mjs';
+import { listPrinters, printerCapabilities, printerHealth, printImage as printViaDriver, printImageEscPos, printImagesEscPos, RECEIPT_DOTS, waitForPrintJob } from './printer-win.mjs';
+import { createPostcards } from './postcards.mjs';
 import { createHeartbeat } from './heartbeat.mjs';
 import { ensureResetShortcut } from './shortcut.mjs';
 import { keepAwake } from './keep-awake.mjs';
@@ -149,6 +152,7 @@ async function runKiosk(config) {
 
   // ---- self-update (installed copies only; a dev checkout never updates itself)
   const activity = { at: Date.now(), page: '' };
+  let postcards = null;
   const installed = existsSync(join(APP_ROOT, 'runtime', 'node.exe')) || process.env.PB_AGENT_UPDATES === '1';
   const currentVersion = await readInstalledVersion(APP_ROOT);
   let updater = null;
@@ -161,6 +165,7 @@ async function runKiosk(config) {
         publicKeyPem: await readFile(join(import.meta.dirname, 'update-public-key.pem'), 'utf8'),
         // At the welcome screen nobody has started yet, so a restart costs nothing; mid-flow wait for 10 quiet minutes.
         isIdle: () => {
+          if (postcards?.busy()) return false;
           const quiet = Date.now() - activity.at;
           return activity.page === '/home.html' || activity.page === '' ? quiet > 20_000 : quiet > 10 * 60_000;
         },
@@ -186,7 +191,16 @@ async function runKiosk(config) {
   // Receipt paper: ESC/POS raw by default (some receipt drivers feed a blank slip for pictures).
   // config.printTransport = 'driver' switches back to printing through the Windows driver.
   // opts.slip (receipt paper only): the download-QR slip, printed and cut after the photo copies in the same job.
+  // Every receipt passes here (or printSlips): the printer is chosen by receiptPrinter, so it can never be the postcards' inkjet.
+  const testDir = process.env.PB_POSTCARD_TO_DIR || '';        // env: tests only, prints into files instead of paper
+  const toFile = async (images, printer) => {
+    await mkdir(testDir, { recursive: true });
+    for (const [i, image] of images.entries()) await writeFile(join(testDir, `receipt-${Date.now()}-${i}-${printer.replace(/[^\w-]+/g, '_')}.${image.ext || 'png'}`), image.bytes);
+    return { spooled: true, printer };
+  };
   const printImage = async ({ slip, ...opts }) => {
+    opts.printerName = receiptPrinter(config, opts.printerName);
+    if (testDir) return toFile([opts], opts.printerName);
     const dots = RECEIPT_DOTS[opts.paperMode];
     if (!dots) return printViaDriver(opts);
     if (config.printTransport !== 'driver') {
@@ -266,7 +280,8 @@ async function runKiosk(config) {
       }
       if (!images.length) return { success: false, error: 'invalid_image' };
       try {
-        const result = await printImagesEscPos({ images, dots, lightness: config.printLightness, tight: config.printTightFeed === true, printerName: String(a.printerName || config.printerName || '').slice(0, 200) });
+        const printerName = receiptPrinter(config, a.printerName);
+        const result = testDir ? await toFile(images, printerName) : await printImagesEscPos({ images, dots, lightness: config.printLightness, tight: config.printTightFeed === true, printerName });
         return { success: true, printer: result.printer, slips: images.length };
       } catch (error) {
         noteError(`slip print: ${error instanceof Error ? error.message : 'failed'}`);
@@ -310,6 +325,7 @@ async function runKiosk(config) {
     if (!isAdmin(ctx?.screen)) return { success: false, error: 'admin_capability_required' };
     const name = String(a.printerName || '').trim().slice(0, 200);
     if (!name) return { success: false, error: 'invalid_printer' };
+    if (config.postcard?.enabled && samePrinter(name, config.postcard.printerName)) return { success: false, error: 'same_printer' };
     try {
       const saved = JSON.parse(await readFile(CONFIG_FILE, 'utf8'));
       await writeFile(CONFIG_FILE, JSON.stringify({ ...saved, printerName: name }, null, 2));
@@ -372,6 +388,26 @@ async function runKiosk(config) {
     await writeFile(CONFIG_FILE, JSON.stringify({ ...saved, ...patch }, null, 2));
     Object.assign(config, patch);
   };
+  // ---- look of the customer pages (screen-theme.mjs)
+  modeHandlers.getScreenTheme = async () => ({ success: true, theme: screenTheme(config.screenTheme), themes: SCREEN_THEMES });
+  modeHandlers.setScreenTheme = async (a, ctx) => {
+    if (!isAdmin(ctx?.screen)) return { success: false, error: 'admin_capability_required' };
+    if (!Object.hasOwn(SCREEN_THEMES, String(a?.theme ?? 'x'))) return { success: false, error: 'invalid_theme' };
+    try { await saveConfig({ screenTheme: a.theme }); } catch { return { success: false, error: 'config_write_failed' }; }
+    return { success: true, theme: a.theme };
+  };
+  // ---- memory postcards: a separate feature with its own switches (agent/postcards.mjs)
+  postcards = createPostcards({
+    config, internal, isAdmin, saveConfig, noteError, journal: createJournal(join(DATA_DIR, 'postcards.json')),
+    printer: { list: listPrinters, health: printerHealth, capabilities: printerCapabilities, print: printViaDriver, wait: waitForPrintJob },
+    testDir,
+    // Phone cards wait until nobody uses the booth: every screen of this booth is on the welcome page.
+    isIdle: () => (activity.page === '/home.html' || activity.page === '') && Date.now() - activity.at > 4000,
+  });
+  await postcards.load();
+  Object.assign(modeHandlers, postcards.deviceHandlers);
+  Object.assign(printerHandlers, postcards.printerHandlers);
+
   const pairings = createPairings();
   const registry = createScreenRegistry({
     devices: config.remoteScreen?.devices || [],
@@ -468,7 +504,7 @@ async function runKiosk(config) {
       let payload;
       try { payload = JSON.parse(await readBody(req, 30 * 1024 * 1024) || '{}'); } catch { return json(res, 400, { error: 'invalid_json' }); }
       // Background calls from the welcome page are not a customer using the kiosk (keeps updates possible).
-      if (!['reportPageStatus', 'themeLatest', 'themeFetch', 'printPhoneJobs'].includes(payload.method)) activity.at = Date.now();
+      if (!['reportPageStatus', 'themeLatest', 'themeFetch', 'printPhoneJobs', 'printPostcards'].includes(payload.method)) activity.at = Date.now();
       const handler = Object.hasOwn(handlers, payload.method) ? handlers[payload.method] : null;
       if (!handler) return json(res, 400, { error: 'unknown_method' });
       try { return json(res, 200, await handler(payload.args || {}, { screen })); } catch { return json(res, 200, { error: 'agent_error' }); }
@@ -501,9 +537,11 @@ async function runKiosk(config) {
       activity.page = pathname;
       // Inject the bridge before any page script runs.
       try {
-        const file = join(WEB_ROOT, normalize(decodeURIComponent(pathname)).replace(/^[/\\]+/, ''));
+        // With postcards on, the welcome page is the menu; with them off it is the page the booth always had.
+        const page = pathname === '/home.html' && config.postcard?.enabled ? '/home-menu.html' : pathname;
+        const file = join(WEB_ROOT, normalize(decodeURIComponent(page)).replace(/^[/\\]+/, ''));
         if (!file.startsWith(WEB_ROOT + sep)) throw new Error('outside');
-        const html = (await readFile(file, 'utf8')).replace(/<head([^>]*)>/i, '<head$1><script src="/__bridge.js"></script>');
+        const html = dress(await readFile(file, 'utf8'), pathname, config.screenTheme).replace(/<head([^>]*)>/i, '<head$1><script src="/__bridge.js"></script>');
         res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
         return res.end(html);
       } catch {

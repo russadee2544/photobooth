@@ -6,6 +6,7 @@
     const now = new Date();
     const month = now.getMonth() + 1, day = now.getDate();
     const inSeason = month === 12 || (month === 1 && day <= 15);
+    const themed = !!document.documentElement.dataset.theme;      // a screen theme keeps its own background under the snow
     let forced = null;
     try { forced = localStorage.getItem('kiosk_snow'); } catch (e) { /* storage blocked */ }
     if (forced === 'off' || (!inSeason && forced !== 'on')) return;
@@ -152,7 +153,7 @@
                 // White flake with a faint grey rim so it still reads on the light kiosk pages.
                 ctx.beginPath();
                 ctx.arc(f.x, f.y, f.r + 1, 0, Math.PI * 2);
-                ctx.fillStyle = `rgba(110,120,132,${0.32 * f.alpha})`;
+                ctx.fillStyle = themed ? `rgba(110,98,62,${0.38 * f.alpha})` : `rgba(110,120,132,${0.32 * f.alpha})`;
                 ctx.fill();
                 ctx.beginPath();
                 ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
@@ -169,6 +170,7 @@
 
     // Only pages with a light background get the blue; dark pages (camera, retake) stay as they are.
     function tintBackground() {
+        if (themed) return;
         const m = getComputedStyle(document.body).backgroundColor.match(/\d+/g);
         if (!m) return;
         const [r, g, b] = m.map(Number);

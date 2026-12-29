@@ -24,19 +24,50 @@ try {
   $doc.PrinterSettings.PrinterName = $target
   if (-not $doc.PrinterSettings.IsValid) { exit 2 }
   $doc.PrinterSettings.Copies = [int]$env:PB_COPIES
+  if ($env:PB_DOC) { $doc.DocumentName = $env:PB_DOC }
   $doc.DefaultPageSettings.Margins = New-Object System.Drawing.Printing.Margins(0, 0, 0, 0)
+  # Colour photo paper (PB_PAPER_W/H, hundredths of an inch): the driver must offer that size, in
+  # either orientation, or nothing is printed (a wrong size would waste a sheet and the customer's money).
+  $photo = [bool]$env:PB_PAPER_W
+  if ($photo) {
+    $w = [int]$env:PB_PAPER_W; $h = [int]$env:PB_PAPER_H
+    $size = $doc.PrinterSettings.PaperSizes | Where-Object {
+      ([math]::Abs($_.Width - $w) -le 12 -and [math]::Abs($_.Height - $h) -le 12) -or
+      ([math]::Abs($_.Width - $h) -le 12 -and [math]::Abs($_.Height - $w) -le 12) } | Select-Object -First 1
+    if (-not $size) { Write-Output "PAPER_MISSING"; exit 2 }
+    $doc.DefaultPageSettings.PaperSize = $size
+    $doc.DefaultPageSettings.Landscape = $false
+    $doc.DefaultPageSettings.Color = $true
+    if ($env:PB_PRINT_FILE) { $doc.PrinterSettings.PrintToFile = $true; $doc.PrinterSettings.PrintFileName = $env:PB_PRINT_FILE }   # tests only
+    # Same orientation as the paper, so the picture fills the sheet instead of shrinking.
+    if (($img.Width -gt $img.Height) -ne ($size.Width -gt $size.Height)) { $img.RotateFlip([System.Drawing.RotateFlipType]::Rotate90FlipNone) }
+  }
   $doc.add_PrintPage({
     param($sender, $e)
-    $pw = $e.PageBounds.Width; if ($pw -le 0) { $pw = 200 }
-    $ph = [int]($img.Height * ($pw / $img.Width))
     $e.Graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
     $e.Graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
-    $e.Graphics.DrawImage($img, 0, 0, $pw, $ph)
+    if ($photo) {
+      # Fill the whole sheet (borderless), cropping the overflow evenly; never stretch.
+      # Windows puts 0,0 at the printer's unprintable margin; move back to the real corner of the sheet.
+      $e.Graphics.TranslateTransform(-$e.PageSettings.HardMarginX, -$e.PageSettings.HardMarginY)
+      $pw = $e.PageBounds.Width; $ph = $e.PageBounds.Height
+      $scale = [math]::Max($pw / $img.Width, $ph / $img.Height)
+      $dw = $img.Width * $scale; $dh = $img.Height * $scale
+      $e.Graphics.DrawImage($img, [single](($pw - $dw) / 2), [single](($ph - $dh) / 2), [single]$dw, [single]$dh)
+    } else {
+      $pw = $e.PageBounds.Width; if ($pw -le 0) { $pw = 200 }
+      $ph = [int]($img.Height * ($pw / $img.Width))
+      $e.Graphics.DrawImage($img, 0, 0, $pw, $ph)
+    }
     $e.HasMorePages = $false
   })
 } catch { exit 2 }
 try {
   $doc.Print()
+  if ($env:PB_PRINT_FILE) {   # tests only. "Print to PDF" can lose the first job after a rest: try once more, never call a missing file printed
+    $wait = { for ($i = 0; $i -lt 32 -and -not (Test-Path -LiteralPath $env:PB_PRINT_FILE); $i++) { Start-Sleep -Milliseconds 250 }; Test-Path -LiteralPath $env:PB_PRINT_FILE }
+    if (-not (& $wait)) { $doc.Print(); if (-not (& $wait)) { exit 3 } }
+  }
   Write-Output "PRINT_SUCCESS:$target"
 } catch { exit 3 }
 `;
@@ -70,20 +101,71 @@ export async function listPrinters() {
 // Resolves { spooled: true, printer } once Windows accepted the job. Rejects with
 // err.notPrinted === true only when nothing could have been sent to the printer;
 // every other failure (including a timeout) is ambiguous by design.
-export async function printImage({ bytes, ext = 'png', printerName = '', copies = 1 }) {
+// colorPaper = { width, height } (hundredths of an inch, print-kinds.mjs) prints a colour photo that
+// fills that paper size; without it the picture is scaled to the page width (receipt through a driver).
+export async function printImage({ bytes, ext = 'png', printerName = '', copies = 1, colorPaper = null, printToFile = '', documentName = '' }) {
   const file = join(tmpdir(), `pb_print_${randomUUID()}.${ext}`);
   await writeFile(file, bytes);
+  const paperEnv = colorPaper ? { PB_PAPER_W: String(colorPaper.width), PB_PAPER_H: String(colorPaper.height) } : {};
   try {
     const { code, stdout } = await runPowerShell(PRINT_SCRIPT,
-      { PB_FILE: file, PB_PRINTER: printerName, PB_COPIES: String(copies) }, PRINT_TIMEOUT_MS);
+      { PB_FILE: file, PB_PRINTER: printerName, PB_COPIES: String(copies), ...paperEnv, ...(printToFile ? { PB_PRINT_FILE: printToFile } : {}), ...(documentName ? { PB_DOC: documentName } : {}) },
+      PRINT_TIMEOUT_MS);
     const match = stdout.match(/PRINT_SUCCESS:(.+)/);
     if (code === 0 && match) return { spooled: true, printer: match[1].trim() };
-    const err = new Error(code === 2 ? 'printer_unavailable' : 'print_unconfirmed');
+    const err = new Error(stdout.includes('PAPER_MISSING') ? 'paper_size_missing' : (code === 2 ? 'printer_unavailable' : 'print_unconfirmed'));
     err.notPrinted = code === 2;
     throw err;
   } finally {
     unlink(file).catch(() => {});
   }
+}
+
+// Windows says "printed" as soon as it accepts a job. An inkjet with no paper keeps the job in its queue, so
+// wait for the job to leave: true = gone (sent to the printer), false = still stuck, or the queue cannot be read.
+export async function waitForPrintJob({ printerName, documentName, seconds = 120 }) {
+  const { code, stdout } = await runPowerShell(`
+$ErrorActionPreference = 'Stop'
+try {
+  $until = (Get-Date).AddSeconds([int]$env:PB_WAIT)
+  do {
+    $job = Get-PrintJob -PrinterName $env:PB_PRINTER | Where-Object { $_.DocumentName -eq $env:PB_DOC }
+    if (-not $job) { Write-Output 'GONE'; exit 0 }
+    Start-Sleep -Seconds 1
+  } while ((Get-Date) -lt $until)
+  Write-Output 'STUCK'
+} catch { exit 2 }`, { PB_PRINTER: printerName, PB_DOC: documentName, PB_WAIT: String(seconds) }, (seconds + 20) * 1000);
+  return code === 0 && stdout.includes('GONE');
+}
+
+// What a printer's Windows driver offers: paper sizes (hundredths of an inch) and colour.
+// Used by the admin page before the colour mode is switched on (a generic driver may only offer A4/Letter in grey).
+export async function printerCapabilities(printerName) {
+  const { stdout } = await runPowerShell(`
+$ErrorActionPreference = 'Stop'
+try {
+  Add-Type -AssemblyName System.Drawing
+  $s = New-Object System.Drawing.Printing.PrinterSettings
+  $s.PrinterName = $env:PB_PRINTER
+  if (-not $s.IsValid) { Write-Output '{"valid":false}'; exit 0 }
+  $sizes = @($s.PaperSizes | ForEach-Object { @{ name = $_.PaperName; width = $_.Width; height = $_.Height } })
+  @{ valid = $true; color = $s.SupportsColor; sizes = $sizes } | ConvertTo-Json -Compress -Depth 4
+} catch { Write-Output '{"valid":false}' }`, { PB_PRINTER: String(printerName || '') }, 20_000);
+  try {
+    const raw = JSON.parse(stdout.trim() || '{}');
+    const sizes = (Array.isArray(raw.sizes) ? raw.sizes : raw.sizes ? [raw.sizes] : [])
+      .map((s) => ({ name: String(s.name || ''), width: Number(s.width) || 0, height: Number(s.height) || 0 }));
+    return { valid: raw.valid === true, color: raw.color === true, sizes };
+  } catch {
+    return { valid: false, color: false, sizes: [] };
+  }
+}
+
+// The same size match the print script uses (either orientation, 0.12 inch slack).
+export function findPaperSize(sizes, paper) {
+  const near = (a, b) => Math.abs(a - b) <= 12;
+  return sizes.find((s) => (near(s.width, paper.width) && near(s.height, paper.height))
+    || (near(s.width, paper.height) && near(s.height, paper.width))) || null;
 }
 
 // ---- printer health for the dashboard -------------------------------------------------

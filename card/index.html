@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>ความทรงจำของคุณ</title>
+<!-- What the QR on a printed postcard opens. #id = the card. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;700&display=swap">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;min-height:100dvh;background:#F3EEE4;color:#141210;font:400 17px/1.55 Prompt,sans-serif}
+main{max-width:560px;margin:auto;padding:26px 18px 36px;text-align:center}h1{font-size:26px;line-height:1.35;margin:0 0 4px}p{margin:0 0 16px}
+img,video{width:100%;display:block;border-radius:12px;background:#ddd5c5;margin:14px 0}video{max-height:72dvh}audio{width:100%;margin:10px 0}
+.big{display:flex;align-items:center;justify-content:center;width:100%;min-height:60px;margin:12px 0;font:700 19px Prompt;border:3px solid #141210;border-radius:16px;background:#FBF8F2;color:#141210;text-decoration:none}.big.go{background:#C92F24;color:#fff}.big:focus-visible{outline:4px solid #1f489f;outline-offset:2px}small{color:#5d5547}
+</style></head><body><main id="m"><p>กำลังเปิด…</p></main>
+<script type="module">
+const API = 'https://zualrdvvlcoexqrbedhl.supabase.co/functions/v1/postcard';
+const m = document.getElementById('m'), el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
+const day = (s) => new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Bangkok' }).format(new Date(s));
+async function save(url, name) {         // the file comes from another address, so fetch it first; else just open it
+  try { const b = await (await fetch(url)).blob(), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); } catch { location.href = url; }
+}
+async function start() {
+  let r, c; try { r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json', 'x-card-op': 'card' }, body: JSON.stringify({ cardId: location.hash.slice(1) }) }); c = await r.json(); }
+  catch { m.replaceChildren(el('<h1>ยังเชื่อมต่อไม่ได้</h1>'), el('<p>ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง</p>'), el('<button class="big go">ลองอีกครั้ง</button>')); m.querySelector('button').onclick = start; return; }
+  if (!r.ok) return m.replaceChildren(el('<h1>ไม่พบไฟล์ของการ์ดนี้</h1>'), el('<p>ไฟล์อาจครบกำหนดเก็บ 1 ปีแล้ว</p>'));
+  m.replaceChildren(el('<h1>ความทรงจำของคุณ</h1>'), el(`<p>${day(c.date)}</p>`));
+  const audio = c.clipType?.startsWith('audio');
+  if (c.clip) {
+    const p = el(audio ? '<audio controls loop></audio>' : '<video controls playsinline loop></video>'); p.src = c.clip;
+    const b = el(`<button class="big go">${audio ? 'ฟังเสียง' : 'เล่นพร้อมเสียง'}</button>`); b.onclick = () => { p.muted = false; p.currentTime = 0; p.play(); b.hidden = true; };
+    p.onerror = () => { b.hidden = true; p.replaceWith(el('<p>เครื่องนี้เล่นคลิปในหน้านี้ไม่ได้ กดบันทึกแล้วเปิดจากเครื่องได้</p>')); };
+    if (audio) { const i = el('<img alt="รูปบนการ์ด">'); i.src = c.photo; m.append(i); }
+    m.append(p, b);
+    // Plays by itself. Phones block sound until a tap, so a video starts silent with a button for the sound.
+    p.play().then(() => { b.hidden = true; }, () => { if (!audio) { p.muted = true; p.play().catch(() => {}); } });
+  }
+  if (!audio) { const i = el('<img alt="รูปบนการ์ด">'); i.src = c.photo; m.append(i); }
+  const s = el('<button class="big">บันทึกรูป</button>'); s.onclick = () => save(c.photo, 'memory.jpg'); m.append(s);
+  if (c.clip) { const k = el(`<button class="big">บันทึก${audio ? 'เสียง' : 'วิดีโอ'}</button>`); k.onclick = () => save(c.clip, 'memory.' + new URL(c.clip).pathname.split('.').pop()); m.append(k); }
+  m.append(el(`<p><small>เก็บไว้ให้ถึง ${day(c.keepUntil)} บันทึกลงเครื่องไว้ก่อนนะ</small></p>`));
+}
+addEventListener('hashchange', start); start();
+</script></body></html>

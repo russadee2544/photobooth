@@ -52,6 +52,14 @@ const Session = {
     }
 };
 
+// Home menu: which item the customer chose travels in ?item= through the redeem/buy pages.
+const MENU_PAGES = { receipt: 'layout.html', postcard: 'a6.html?make=postcard', sticker: 'a6.html?make=sticker' };
+const menuItem = () => { const item = new URLSearchParams(location.search).get('item'); return Object.hasOwn(MENU_PAGES, item) ? item : 'receipt'; };
+const menuPage = () => MENU_PAGES[menuItem()];                       // where a paid or redeemed customer goes next
+// A code opens only what it was sold for: print limit 1 = one postcard, all others = receipt photos.
+const passItem = (pass) => (pass?.printLimit === 1 ? 'postcard' : 'receipt');
+const menuLink = (page, item = menuItem()) => (item === 'receipt' ? page : `${page}?item=${item}`);
+
 const Kiosk = {
     get mode() {
         const stored = localStorage.getItem('kiosk_mode') || 'event';
@@ -759,6 +767,10 @@ const i18n = {
         "home_price": "Starting at {price}",
         "home_notice": "To use this booth, please contact the counter or staff",
         "home_start": "Tap here to start",
+        "home_menu_ask": "What would you like to make today?",
+        "home_menu_receipt": "Receipt photo", "home_menu_receipt_sub": "Shoot and print on receipt paper",
+        "home_menu_postcard": "Memory postcard", "home_menu_postcard_sub": "Your photo with a note to keep",
+        "home_menu_sticker": "Sticker photo", "home_menu_sticker_sub": "Small photos to decorate and stick anywhere",
         "btn_back": "BACK",
         "layout_title": "Choose Your Layout",
         "layout_desc": "Select a frame style that matches your mood.",
@@ -801,6 +813,10 @@ const i18n = {
         "home_price": "เริ่มต้น {price}",
         "home_notice": "ต้องการใช้ตู้ กรุณาติดต่อเคาน์เตอร์หรือพนักงาน",
         "home_start": "แตะที่นี่เพื่อเริ่มถ่ายรูป",
+        "home_menu_ask": "วันนี้อยากถ่ายแบบไหน แตะเลือกได้เลย",
+        "home_menu_receipt": "ถ่ายรูปใบเสร็จ", "home_menu_receipt_sub": "ถ่ายแล้วพิมพ์ลงกระดาษใบเสร็จ",
+        "home_menu_postcard": "โปสการ์ดความทรงจำ", "home_menu_postcard_sub": "รูปของคุณ พร้อมที่ให้เขียนถึงใครสักคน",
+        "home_menu_sticker": "ถ่ายรูปตู้สติกเกอร์", "home_menu_sticker_sub": "รูปเล็กหลายใบ แต่งแล้วเอาไปแปะได้",
         "btn_back": "กลับ",
         "layout_title": "เลือกรูปแบบ",
         "layout_desc": "เลือกสไตล์กรอบที่เข้ากับอารมณ์ของคุณ",
@@ -3290,7 +3306,7 @@ async function listPassOffers() {
     const bridge = paymentBridge('listPassOffers');
     if (!bridge) return { success: false, error: 'device_not_provisioned' };
     try {
-        const result = await bridge.listPassOffers({ kioskId: Kiosk.kioskId });
+        const result = await bridge.listPassOffers({ kioskId: Kiosk.kioskId, item: menuItem() });
         if (!result || result.error || !Array.isArray(result.offers)) {
             return { success: false, error: result?.error || 'network_error' };
         }
@@ -3374,6 +3390,7 @@ function formatBaht(priceMinor) {
 
 function printPassMessage(pass = Session.authorization) {
     if (!pass || !pass.passId) return '';
+    if (pass.printLimit === 1) return 'โปสการ์ด 1 ใบ';
     return pass.quotaKind === 'unlimited'
         ? `Unlimited · ใช้ได้ถึง ${new Date(pass.validUntil).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })}`
         : `พิมพ์ได้อีก ${pass.remaining} ครั้ง`;
@@ -3703,7 +3720,7 @@ function demoCreateLegacyRedeemCode(existing) {
 async function generateRedeemCodes(count = 50, expiresDays = 30, quotaKind = '2') {
     count = Math.max(1, Math.min(500, Number(count) || 50));
     expiresDays = Math.max(1, Math.min(365, Number(expiresDays) || 30));
-    if (!['2', '5', 'unlimited'].includes(quotaKind)) return { success: false, error: 'invalid_quota_kind' };
+    if (!['1', '2', '5', 'unlimited'].includes(quotaKind)) return { success: false, error: 'invalid_quota_kind' };
     if (isLocalPrototypeDemo()) {
         const rows = demoLoadRedeemCodes();
         const existing = new Set(rows.map(row => row.code));

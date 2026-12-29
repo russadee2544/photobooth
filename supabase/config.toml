@@ -77,3 +77,9 @@ import_map = "./functions/theme-sync/deno.json"
 enabled = true
 verify_jwt = false
 import_map = "./functions/phone-print/deno.json"
+
+[functions.postcard]
+enabled = true
+verify_jwt = false
+import_map = "./functions/postcard/deno.json"
+entrypoint = "./functions/postcard/index.ts"

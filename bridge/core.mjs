@@ -40,7 +40,7 @@ export function createDeviceBridge({ supabaseUrl, publishableKey, credential, ki
   const withAdmin = (body, ctx) => asAdmin(ctx, 'admin-redeem', body);
 
   const handlers = {
-    listPassOffers: () => callFunction('payment-order', { operation: 'offers' }),
+    listPassOffers: (a) => callFunction('payment-order', { operation: 'offers', ...(a?.item === 'postcard' ? { item: 'postcard' } : {}) }),
     createPaymentOrder: (a) => callFunction('payment-order', { operation: 'create', packageId: a.packageId, quotaKind: a.quotaKind }),
     getPaymentOrder: (a) => callFunction('payment-order', { operation: 'status', orderId: a.orderId }),
     cancelPaymentOrder: (a) => callFunction('payment-order', { operation: 'cancel', orderId: a.orderId }),
@@ -127,6 +127,10 @@ export function createDeviceBridge({ supabaseUrl, publishableKey, credential, ki
     // Phone prints: only the agent's printer module asks for the next one and reports it.
     phoneNext: () => callFunction('phone-print', { operation: 'next' }),
     phoneDone: (jobId, result) => callFunction('phone-print', { operation: 'done', jobId, result }),
+    // Memory postcards (agent/postcards.mjs). Staff decisions need the PIN session of the screen that asks.
+    postcard: (operation, body = {}) => callFunction('postcard', { ...body, operation }),
+    postcardHistory: (ctx) => asAdmin(ctx, 'postcard', { operation: 'history' }),
+    postcardDecide: (body, ctx) => asAdmin(ctx, 'postcard', { ...body, operation: 'decide' }),
   };
 
   return { handlers, internal, isAdmin: (screen = 'local') => adminValid({ screen }) };

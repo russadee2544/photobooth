@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>PHOTO BOOTH — A6</title>
+<!-- Memory postcard at the booth: code (shared redeem page) -> phone or booth -> frame -> photo/clip -> words -> print.
+     ?make=sticker is only an example of a later feature: nothing links to it and its printing is simulated. -->
+<link rel="stylesheet" href="shared.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gilda+Display&family=Sarabun:wght@400;600&family=Sriracha&display=swap">
+<style>
+:root { --paper: #F3EEE4; --card: #FBF8F2; --ink: #141210; --red: #D7362B; --tan: #DCC7A6; --u: clamp(15px, 2.1vmin, 32px); }
+* { box-sizing: border-box; } [hidden] { display: none !important; }
+body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: var(--paper); color: var(--ink); font: 400 var(--u)/1.5 'Prompt', sans-serif; -webkit-user-select: none; user-select: none; }
+header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 1.2em 1.5em .4em; }
+button { font: 600 1em 'Prompt', sans-serif; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:focus-visible { outline: 4px solid var(--red); outline-offset: 3px; }
+#back { justify-self: start; display: flex; align-items: center; gap: .4em; min-height: 3em; padding: 0 1.2em 0 .8em; background: var(--card); border: 2px solid var(--ink); border-radius: 99px; }
+#dots { display: flex; gap: .5em; } #dots i { width: .75em; height: .75em; border-radius: 50%; border: 2px solid var(--ink); } #dots i.on { background: var(--red); border-color: var(--red); } #dots i.now { width: 2.2em; border-radius: 99px; }
+#side { justify-self: end; font-weight: 700; font-size: 1.3em; font-variant-numeric: tabular-nums; }
+#title { margin: .3em 1rem 0; text-align: center; font-weight: 800; font-size: 2.3em; line-height: 1.25; } #sub { margin: .2em 1rem 0; text-align: center; font-size: 1.15em; min-height: 1.5em; }
+#body { flex: 1; min-height: 0; padding: 1.2em 1.5em; display: flex; align-items: center; justify-content: center; gap: 1.4em; }
+footer { padding: .4em 1.5em 1.8em; display: flex; justify-content: center; min-height: 6.6em; }
+#next { width: min(100%, 26em); min-height: 3.4em; font-size: 1.35em; font-weight: 700; background: var(--red); color: #fff; border: 3px solid var(--ink); border-radius: 1em; box-shadow: 5px 5px 0 var(--ink); }
+#next:active, .pick:active { transform: translate(4px, 4px); box-shadow: 1px 1px 0 var(--ink); } #next:disabled { background: #cfc7b8; color: #5d5547; box-shadow: none; }
+.pick { position: relative; background: var(--card); border: 3px solid var(--ink); border-radius: 1em; box-shadow: 5px 5px 0 var(--ink); }
+.pick[aria-pressed=true] { background: #fff; outline: .35em solid var(--red); outline-offset: .1em; }
+.pick[aria-pressed=true]::after { content: '✓'; position: absolute; right: -.5em; top: -.5em; width: 1.7em; height: 1.7em; display: grid; place-items: center; background: var(--red); color: #fff; border-radius: 50%; font: 800 1.3em/1 'Prompt'; }
+/* options with a picture */
+.opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.6em; width: 100%; max-width: 62em; height: 100%; max-height: 32em; }
+.opts .pick { min-height: 0; padding: 1em; display: flex; flex-direction: column; align-items: center; gap: .6em; } .opts .im { flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; }
+.opts img { max-width: 100%; max-height: 100%; min-height: 0; box-shadow: 0 6px 16px #0003; } .im { position: relative; } .im img { position: absolute; inset: 0; margin: auto; }
+.opts b { font-size: 1.25em; line-height: 1.3; }
+.opts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 46em; }
+.phoneqr { text-align: center; } .phoneqr .code { display: inline-block; padding: 1.2em; background: #fff; border: 3px solid var(--ink); border-radius: 1em; } .phoneqr .code img { width: min(38vh, 70vw); height: auto; } .phoneqr p { margin: .5em 0 0; font-size: 1.6em; font-weight: 700; } .phoneqr p b { color: var(--red); font-size: 1.3em; } .phoneqr small { font-size: 1em; }
+/* camera */
+.cam { position: relative; height: 100%; max-width: 100%; overflow: hidden; border: 4px solid var(--ink); border-radius: 1.2em; background: var(--ink); color: var(--paper); }
+.cam video, .cam img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .cam video { transform: scaleX(-1); }
+.cam .pose { position: absolute; left: 0; right: 0; bottom: 0; padding: .7em; text-align: center; font-weight: 700; font-size: 1.6em; background: #141210d9; color: #fff; } .cam .num { position: absolute; inset: 0; display: grid; place-items: center; font: 800 11em/1 'Prompt'; color: #fff; -webkit-text-stroke: .03em var(--ink); }
+.cam .flash { position: absolute; inset: 0; background: #fff; animation: fl .5s forwards; } @keyframes fl { to { opacity: 0; } }
+.cam .pills { position: absolute; top: .8em; left: .8em; right: .8em; display: flex; justify-content: space-between; gap: .8em; } .cam .pills button { min-height: 3em; padding: 0 1.2em; border-radius: 99px; border: 2px solid var(--ink); background: var(--card); color: var(--ink); }
+.cam .rec { position: absolute; top: .7em; left: .7em; display: flex; align-items: center; gap: .5em; padding: .2em .8em; border-radius: 99px; background: #141210d9; color: #fff; font-weight: 700; font-size: 1.4em; font-variant-numeric: tabular-nums; } .cam .rec::before { content: ''; width: .7em; height: .7em; border-radius: 50%; background: #ff4a3d; }
+.cam .voice { position: absolute; inset: 0; display: grid; place-items: center; background: #141210b8; } .cam .voice i { grid-area: 1/1; width: 9em; height: 9em; border-radius: 50%; background: var(--red); transform: scale(var(--v, 1)); } .cam .voice span { grid-area: 1/1; font-size: 5em; color: #fff; z-index: 1; }
+.cam video.back { transform: none; object-fit: contain; }
+.kinds small { word-break: keep-all; font-weight: 400; font-size: .95em; line-height: 1.4; text-align: center; min-height: 2.8em; } .kinds .im { font-size: 6em; color: var(--red); } .kinds .im span { font-size: 1em; }
+/* choose photos */
+.shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4em; height: 100%; width: 100%; max-width: 60em; } .shots.six { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.shots .pick { min-height: 0; padding: 0; overflow: visible; } .shots img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: .5em; }
+/* words */
+.list .choice { display:flex; gap:.5em; align-items:center; font-size:.9em; }
+.choice input {width:1.4em;height:1.4em;accent-color:var(--red)}
+.words .list {gap:.8em; padding:.35em}
+.words .list .choice {grid-column:1 / -1}
+.words .list .pick {min-height:3.5em;padding:.45em .8em}
+@media(max-aspect-ratio:1/1){.list .choice{font-size:.8em}}
+.words { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 1.8em; width: 100%; max-width: 64em; height: 100%; align-items: center; } .list { display: grid; gap: 1em; }
+.list .pick { display: flex; align-items: center; gap: .9em; text-align: left; padding: .8em 1.1em; min-height: 4.6em; } .list .material-symbols-outlined { font-size: 2.4em; color: var(--red); } .list b { display: block; font-size: 1.2em; line-height: 1.3; } .list small { font-size: .95em; font-weight: 400; }
+.list .pick, .opts .pick { overflow: visible; }
+.fit { position: relative; height: 100%; width: 100%; min-height: 0; } .fit img { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; box-shadow: 0 10px 26px #0004; }
+/* decorate */
+.deco { display: flex; gap: 1.6em; width: 100%; max-width: 72em; height: 100%; } #hold { flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; }
+#stage { position: relative; touch-action: none; overflow: hidden; box-shadow: 0 10px 26px #0004; } #stage > img.base { display: block; width: 100%; height: 100%; pointer-events: none; }
+.stk { position: absolute; touch-action: none; } .stk img { width: 100%; height: 100%; display: block; pointer-events: none; } .stk.sel { outline: 3px dashed var(--ink); outline-offset: 2px; }
+.stk .h { display: none; position: absolute; width: 48px; height: 48px; border-radius: 50%; align-items: center; justify-content: center; background: var(--ink); color: #fff; touch-action: none; } .stk.sel .h { display: flex; } .stk .h.del { left: -24px; top: -24px; background: var(--red); } .stk .h.turn { right: -24px; bottom: -24px; }
+.tools { flex: 0 0 44%; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: .7em; } .tools h2 { margin: 0; font-size: 1.15em; font-weight: 700; } .sw { display: flex; gap: .8em; flex-wrap: wrap; padding: .4em; }
+.sw .pick { width: 4.2em; height: 4.2em; border-radius: .8em; padding: 0; overflow: visible; background-size: cover; background-position: center; } .tray { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.6em, 1fr)); grid-auto-rows: 5.6em; gap: .7em; padding: .2em; }
+.tray button { background: #fff; border: 2px solid #cfc7b8; border-radius: .8em; padding: .5em; display: grid; place-items: center; min-width: 0; min-height: 0; } .tray button.wide { grid-column: span 2; } .tray img { max-width: 100%; max-height: 4.4em; }
+/* printing */
+.slot { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; } .mouth { width: min(90%, 30em); height: 1.3em; border-radius: 99px; background: var(--ink); z-index: 2; flex: none; } .out { position: relative; flex: 1; min-height: 0; width: 100%; margin-top: -.6em; overflow: hidden; } .out img { position: absolute; left: 0; right: 0; top: 0; margin: 0 auto; max-width: 90%; max-height: 96%; animation: out 5s linear both; box-shadow: 0 10px 20px #0004; } @keyframes out { from { transform: translateY(-101%); } }
+#real { position: absolute; right: 1.5em; bottom: .5em; background: none; border: 0; text-decoration: underline; font-size: .85em; min-height: 2.6em; }
+@media (max-aspect-ratio: 1/1) {
+  :root { --u: clamp(15px, 2.6vmin, 40px); }
+  #real { position: static; } footer { flex-direction: column; align-items: center; }
+  .opts { max-height: 27em; gap: 1em; } .opts .pick { padding: .7em; } .words { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; } .words .list { order: 2; grid-template-columns: 1fr 1fr; }
+  .deco { flex-direction: column; } .tools { flex: 0 0 42%; } .shots.six { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); max-width: 44em; } .shots:not(.six) { grid-template-columns: 1fr; grid-template-rows: repeat(3, minmax(0, 1fr)); max-width: 24em; }
+}
+@media (max-width: 640px) { .tools h2 { display: none; } .sw { flex-wrap: nowrap; padding: .2em; } .sw .pick { width: 3em; height: 3em; } .tray { grid-auto-rows: 4.4em; } #title { font-size: 1.7em; } #back span:last-child { display: none; } #back { padding: 0 .8em; } .list small { display: none; } .list .pick { min-height: 3.6em; padding: .5em .7em; } .list .material-symbols-outlined { font-size: 1.6em; } .list b { font-size: 1em; } #real { position: static; } footer { flex-direction: column; align-items: center; } }
+@media (prefers-reduced-motion: reduce) { .out img, .cam .flash { animation-duration: .01s; } }
+body:has(.cam) #snowfall-canvas { visibility: hidden; }  /* no snow over the camera picture */
+#paper { display: none; } @media print { body > *:not(#paper) { display: none !important; } body { background: #fff; display: block; margin:0; height:auto; } #paper { display: block; } #paper img { width: 105mm; height: 148mm; display: block; } }
+</style><style id="page"></style>
+</head>
+<body>
+<header><button id="back"><span class="material-symbols-outlined">arrow_back</span><span>ย้อนกลับ</span></button><div id="dots" role="img"></div><div id="side"></div></header>
+<h1 id="title"></h1><p id="sub"></p><main id="body"></main><footer><button id="next"></button><button id="real" hidden>ลองพิมพ์จริงจากคอม</button></footer>
+<div id="paper"><img id="paperImg" alt=""></div>
+<script src="shared.js"></script><script src="/snow.js" defer></script><script src="qrcode.min.js"></script><script src="decor-editor.js"></script>
+<script type="module">
+import { CARD, CARD_FRAMES, SHEETS, FRAMES, cellSize, messageFont, renderCard, renderSheet } from './a6-draw.js';
+import { openKeys } from './card-keys.js';
+import { PHOTO, cardApi, jpeg, uploadClip } from './postcard-api.js';
+const $ = (id) => document.getElementById(id), el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
+const POSTCARD = new URLSearchParams(location.search).get('make') !== 'sticker';
+const DECOR_S = 90;
+const POSES = POSTCARD ? ['ยิ้มสบาย ๆ', 'หันหาคนข้าง ๆ', 'ท่าไหนก็ได้'] : ['ยิ้มกว้าง ๆ', 'ชูสองนิ้ว', 'ทำหน้าตลก', 'หันหากัน', 'ส่งหัวใจ', 'ท่าไหนก็ได้'];
+// Colour stickers for children, drawn here; the word stickers come from the shop's own set.
+const face = '<circle cx="50" cy="50" r="40" fill="#ffd34d"/><circle cx="37" cy="43" r="5"/><circle cx="63" cy="43" r="5"/><path d="M32 58q18 20 36 0" fill="none" stroke="#141210" stroke-width="5" stroke-linecap="round"/>';
+const petals = [0, 72, 144, 216, 288].map((a) => `<circle cx="50" cy="27" r="17" fill="#ff8fb1" transform="rotate(${a} 50 50)"/>`).join('');
+const FUN = { 'หัวใจ': '<path d="M50 86C-4 48 16 10 50 32 84 10 104 48 50 86Z" fill="#e8324a"/>', 'ดาว': '<path d="M50 8 62 37 93 39 69 59 77 90 50 73 23 90 31 59 7 39 38 37Z" fill="#ffc928"/>', 'หน้ายิ้ม': face, 'ดอกไม้': petals + '<circle cx="50" cy="50" r="13" fill="#ffd34d"/>', 'มงกุฎ': '<path d="M12 78 8 30 31 50 50 18 69 50 92 30 88 78Z" fill="#ffc928"/><circle cx="50" cy="64" r="6" fill="#e8324a"/>', 'โบว์': '<path d="M50 50 12 26V74ZM50 50 88 26V74Z" fill="#ff6f91"/><circle cx="50" cy="50" r="12" fill="#d63d63"/>', 'สายรุ้ง': '<g fill="none" stroke-width="10"><path d="M12 76a38 38 0 0 1 76 0" stroke="#e8324a"/><path d="M22 76a28 28 0 0 1 56 0" stroke="#ffc928"/><path d="M32 76a18 18 0 0 1 36 0" stroke="#3f8fd6"/></g>', 'แมว': '<path d="M16 14 40 28H60L84 14 88 58C88 100 12 100 12 58Z" fill="#f2a65a"/><circle cx="35" cy="54" r="5"/><circle cx="65" cy="54" r="5"/><path d="M50 64l-6-5h12zM40 72q5 5 10-2 5 7 10 2" stroke="#141210" stroke-width="3"/>' };
+const funUrl = (body) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="-4 -4 108 108"><g stroke="#fff" stroke-width="12" stroke-linejoin="round">${body.replace(/ (stroke|stroke-width|fill)="none"/g, (m) => m)}</g>${body}</svg>`);
+const MAX_S = 15, MIN_S = 2;
+const KINDS = { photo: ['ถ่ายรูป', 'photo_camera', 'สแกน<wbr>เก็บลงมือถือ', 'สแกนเก็บรูป'], video: ['อัดวิดีโอ', 'videocam', `ยาวไม่เกิน ${MAX_S} วินาที<br>สแกนดูได้`, 'สแกนดูวิดีโอ'], audio: ['อัดเสียง', 'mic', 'ถ่ายรูปก่อน<br>แล้วพูดฝากไว้', 'สแกนฟังเสียง'] };
+const FORMATS = { video: ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp8,opus'], audio: ['audio/mp4', 'audio/webm;codecs=opus'] };   // mp4 first: iPhone and Android both play it
+const S = { layout: 'classic', kind: 'photo', media: null, keep: true, n: 6, photos: [], chosen: [], words: 'pen', text: '', frame: 'dots', items: [], result: null };
+let T = null, call = null;      // this customer's card on the server, and how to talk to it
+let step = 0, token = 0, cleanup = () => {};
+
+function sample(i) {         // drawn people, for the previews and for a computer without a camera
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 900; c.height = 1000;
+  const [sky, a, b] = [['#8fb7d8', '#e8e2d3', '#3c5270'], ['#f2b8a0', '#d7362b', '#fbf8f2'], ['#b7d3a8', '#fbf8f2', '#d7362b'], ['#e9d08a', '#3c5270', '#d7362b'], ['#c9b3dd', '#fbf8f2', '#141210'], ['#9fd0cb', '#d7362b', '#3c5270']][i % 6];
+  x.fillStyle = sky; x.fillRect(0, 0, 900, 1000); const lean = [0, 40, -30, 60, 20, -20][i % 6];
+  const person = (px, py, top, hair, skin) => { x.fillStyle = top; x.beginPath(); x.ellipse(px, py + 430, 190, 270, 0, 0, 7); x.fill(); x.fillStyle = hair; x.beginPath(); x.arc(px, py - 15, 138, 0, 7); x.fill(); x.fillStyle = skin; x.beginPath(); x.arc(px, py + 25, 112, 0, 7); x.fill(); x.strokeStyle = '#4a2f22'; x.lineWidth = 9; x.lineCap = 'round'; for (const e of [-42, 42]) { x.beginPath(); x.arc(px + e, py + 18, 15, Math.PI, 0); x.stroke(); } x.beginPath(); x.arc(px, py + 55, 32, .2, Math.PI - .2); x.stroke(); };
+  person(300 + lean, 420, a, '#33261f', '#f0cba8'); person(600 - lean, 470, b, '#1f1815', '#e3b48d'); return c;
+}
+const samples = POSES.map((_, i) => sample(i));
+// The shop's own photos on the example cards (the drawn people only if a picture cannot load).
+const shopPhoto = (name) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(samples[0]); i.src = `/home-art/${name}.jpg`; });
+const shopPhotos = { classic: shopPhoto('garden'), other: shopPhoto('pavilion') };
+const slotRatio = () => { if (POSTCARD) return CARD.slot; const z = cellSize(S.n); return z.w / z.h; };
+const card = (photo, key, layout = S.layout, text = S.text) => renderCard({ insert: CARD_FRAMES[layout].insert, photo, text, handwrite: key !== 'type', qrUrl: S.keep ? T.viewer : null, qrLabel: KINDS[S.kind][3] });
+const sheet = () => renderSheet({ n: S.n, frame: S.frame, photos: S.chosen.map((i) => S.photos[i]) });
+const url = (c) => c.toDataURL('image/jpeg', .9);
+const press = (root, on) => root.querySelectorAll('.pick').forEach((b) => b.setAttribute('aria-pressed', on(b)));
+let audio; const beep = (f, ms) => { try { audio ??= new AudioContext(); const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = f; g.gain.value = .15; o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + ms / 1000); } catch { /* no sound */ } };
+
+// ---------- steps: each gets the empty body and a "still here" check
+const pick = {
+  title: () => 'อยากได้กี่รูปในแผ่น', sub: () => 'แตะแบบที่ชอบ ทุกแบบเป็นกระดาษ A6', next: 'ต่อไป',
+  async show(body, alive) {
+    const box = el('<div class="opts"></div>'); body.append(box);
+    for (const k of Object.keys(SHEETS)) { const b = el(`<button class="pick"><span class="im"><img alt=""></span><b>${k} รูป</b></button>`); b.dataset.k = k; b.onclick = () => { S.n = +k; S.photos = []; S.items = []; mark(); }; box.append(b); }
+    const mark = () => press(box, (b) => b.dataset.k === String(S.n)); mark();
+    for (const b of box.children) { const c = await renderSheet({ n: +b.dataset.k, frame: 'dots', photos: samples }); if (!alive()) return; b.querySelector('img').src = url(c); }
+  },
+};
+// Anything that ends the visit: says why, and one button home.
+function stop(title, text, label = 'กลับหน้าแรก', fn = () => location.assign('home.html')) {
+  token++; cleanup(); cleanup = () => {}; $('title').textContent = title; $('sub').textContent = text; $('body').replaceChildren(); $('side').textContent = '';
+  $('back').style.visibility = 'hidden'; $('next').hidden = $('next').disabled = false; $('next').textContent = label; $('next').onclick = fn;
+}
+const WHY = { receipt_code: ['รหัสนี้ใช้กับรูปใบเสร็จ', 'โปสการ์ดใช้รหัสโปสการ์ด ซื้อได้ที่พนักงานหรือที่หน้าแรก'], quota_exhausted: ['โค้ดนี้ใช้ครบแล้ว', 'ขอโค้ดใหม่ได้ที่พนักงาน'], session_unavailable: ['หมดเวลาแล้ว', 'กรอกโค้ดเดิมอีกครั้งเพื่อเริ่มใหม่ สิทธิ์ยังอยู่'], too_many: ['คิวเต็มชั่วคราว', 'รอสักครู่แล้วลองใหม่'] };
+// Opens the card on the server. It holds one print of the code until the card is printed or left alone.
+async function openCard(channel) {
+  const pass = Session.authorization;
+  if (typeof window.PhotoboothDevice?.openPostcard !== 'function') return stop('ตู้นี้ยังทำโปสการ์ดไม่ได้', 'กรุณาแจ้งพนักงาน'), null;
+  const r = await window.PhotoboothDevice.openPostcard({ channel, frame: S.layout, passId: pass?.passId, sessionToken: pass?.sessionToken }).catch(() => ({ error: 'network_error' }));
+  if (r?.token) return r;
+  if (r?.waiting) stop(`การ์ดของโค้ดนี้อยู่ในคิว ${r.no}`, r.status === 'check' ? 'กรุณาให้พนักงานช่วยดูที่เครื่องพิมพ์' : 'ส่งพิมพ์แล้ว รอรับได้เลย ไม่ต้องทำใหม่');
+  else stop(...(WHY[r?.error] ?? ['ยังเชื่อมต่อไม่ได้', 'ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง สิทธิ์ยังไม่ถูกใช้']));
+  return null;
+}
+const where = {
+  title: () => 'ทำโปสการ์ดที่ไหนดี', sub: () => 'พิมพ์ออกที่ตู้นี้เหมือนกัน', next: 'ต่อไป',
+  show(body) {
+    let at = 'booth'; const box = el('<div class="opts kinds two"></div>'); body.append(box);
+    for (const [k, name, icon, sub] of [['booth', 'ทำที่ตู้นี้', 'photo_camera', 'ถ่ายด้วยกล้องของตู้<br>รอรับได้เลย'], ['phone', 'ทำบนมือถือ', 'smartphone', 'ใช้รูปในเครื่องได้<br>ทำเสร็จแล้วส่งมาพิมพ์']]) { const b = el(`<button class="pick"><span class="im"><span class="material-symbols-outlined" aria-hidden="true">${icon}</span></span><b>${name}</b><small>${sub}</small></button>`); b.dataset.k = k; b.onclick = () => { at = k; mark(); }; box.append(b); }
+    const mark = () => press(box, (b) => b.dataset.k === at); mark();
+    $('next').onclick = async () => { if (at === 'booth') return go(step + 1); $('next').disabled = true; $('sub').textContent = 'กำลังเตรียม QR'; const r = await openCard('phone'); if (r) phoneQr(r); };
+  },
+};
+function phoneQr(r) {
+  Session.authorization = null;       // the server has already freed the booth for the next customer
+  stop('สแกนแล้วทำต่อบนมือถือ', 'ใช้กล้องมือถือส่อง QR นี้ ไม่ต้องลงแอป', 'สแกนแล้ว กลับหน้าแรก');
+  const box = el(`<div class="phoneqr"><div class="code"></div><p>บัตรคิว <b>${r.no}</b></p><small>ทำให้เสร็จแล้วกดส่งพิมพ์ คิวจะนับตอนที่ส่ง<br>ถ้าหน้ามือถือหาย กรอกโค้ดเดิมที่ตู้เพื่อรับ QR ใหม่</small></div>`); $('body').append(box);
+  new QRCode(box.firstChild, { text: r.phoneUrl, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
+}
+const layout = {
+  title: () => 'เลือกแบบโปสการ์ด', sub: () => 'พิมพ์บนกระดาษ A6 เหมือนกัน', next: 'ต่อไป',
+  async show(body, alive) {
+    const box = el('<div class="opts two"></div>'); body.append(box);
+    for (const [k, f] of Object.entries(CARD_FRAMES)) { const b = el(`<button class="pick"><span class="im"><img alt=""></span><b>${f.name}</b><small>${f.sub}</small></button>`); b.dataset.k = k; b.onclick = () => { S.layout = k; mark(); }; box.append(b); }
+    const mark = () => press(box, (b) => b.dataset.k === S.layout); mark();
+    if (!T) {
+      $('next').disabled = true; const r = await openCard('booth'); if (!r) return; T = r; call = cardApi(r.api, r.token);
+      setInterval(() => call('view').catch(() => {}), 120000);      // still here: keeps the held print
+      if (!alive()) return; $('next').disabled = false;
+    }
+    for (const b of box.children) { const { canvas: c } = await card(await (shopPhotos[b.dataset.k] ?? shopPhotos.other), 'demo', b.dataset.k); if (!alive()) return; b.querySelector('img').src = url(c); }
+  },
+};
+const kind = {
+  title: () => 'อยากเก็บความทรงจำแบบไหน', sub: () => 'การ์ดทุกใบมี QR ไว้สแกนเก็บรูปหรือเปิดคลิป', next: 'ต่อไป',
+  show(body) {
+    const box = el('<div class="opts kinds"></div>'); body.append(box);
+    for (const [k, [name, icon, sub]] of Object.entries(KINDS)) { const b = el(`<button class="pick"><span class="im"><span class="material-symbols-outlined" aria-hidden="true">${icon}</span></span><b>${name}</b><small>${sub}</small></button>`); b.dataset.k = k; b.onclick = () => { S.kind = k; mark(); }; box.append(b); }
+    const mark = () => press(box, (b) => b.dataset.k === S.kind); mark();
+  },
+};
+const shoot = {
+  title: () => (POSTCARD && S.kind === 'video' ? 'อัดวิดีโอกัน' : 'ถ่ายรูปกัน'), sub: () => (POSTCARD && S.kind === 'video' ? `ถ้าปีหน้าได้ดูคลิปนี้ อยากบอกอะไร • ไม่เกิน ${MAX_S} วินาที` : `ถ่ายให้เอง ${POSES.length} ครั้ง ไม่ต้องกดซ้ำ`), get next() { return POSTCARD && S.kind === 'video' ? 'พร้อมแล้ว เริ่มอัด' : 'พร้อมแล้ว เริ่มถ่าย'; },
+  async show(body, alive) {
+    const cam = el('<div class="cam"><video playsinline muted></video><div class="pose">กำลังเปิดกล้อง…</div></div>'), video = cam.querySelector('video'), pose = cam.querySelector('.pose'); body.append(cam);
+    const fit = () => { const r = slotRatio(), h = Math.min(body.clientHeight - 30, (body.clientWidth - 50) / r); cam.style.height = h + 'px'; cam.style.width = h * r + 'px'; }; fit(); addEventListener('resize', fit);
+    $('next').disabled = true;   // no shooting, and no skipping ahead, before the camera is ready
+    const mode = POSTCARD ? S.kind : 'photo', wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    let stream = null, mic = null, rec = null, played = null, meter = null; const stop = (s) => s?.getTracks().forEach((t) => t.stop());
+    cleanup = () => { removeEventListener('resize', fit); if (rec?.state === 'recording') rec.stop(); stop(stream); stop(mic); meter?.close(); if (played) URL.revokeObjectURL(played); };
+    const id = localStorage.getItem('pb_camera_id'), open = (v) => navigator.mediaDevices.getUserMedia({ video: v });
+    const opened = (p) => { let late = false; p.then((s) => late && s.getTracks().forEach((t) => t.stop()), () => {}); return Promise.race([p, new Promise((_, no) => setTimeout(() => { late = true; no(new Error('camera timeout')); }, 8000))]); };
+    try { const s = await opened(open({ width: { ideal: 1920 }, height: { ideal: 1080 }, ...(id && { deviceId: { exact: id } }) }).catch(() => open(true))); if (!alive()) return s.getTracks().forEach((t) => t.stop()); stream = s; video.srcObject = s; await video.play(); if (!alive()) return; pose.textContent = 'มองกล้องแล้วเตรียมตัว'; }
+    catch { if (!alive()) return; pose.textContent = 'ไม่พบกล้อง จะใช้รูปตัวอย่างแทน'; }
+    const other = (why) => { pose.textContent = why; $('next').hidden = $('next').disabled = false; $('next').textContent = 'เลือกแบบอื่น'; $('back').style.visibility = ''; $('next').onclick = () => go(STEPS.indexOf(POSTCARD ? kind : pick)); };
+    if (mode === 'video' && !stream) return other('ไม่พบกล้อง อัดวิดีโอไม่ได้');
+    if (mode !== 'photo') { try { const m = await opened(navigator.mediaDevices.getUserMedia({ audio: true })); if (!alive()) return stop(m); mic = m; } catch { if (!alive()) return; return other(mode === 'video' ? 'ไม่พบไมโครโฟน อัดวิดีโอพร้อมเสียงไม่ได้' : 'ไม่พบไมโครโฟน อัดเสียงไม่ได้'); } }
+    const count = async () => { const num = el('<div class="num"></div>'); cam.append(num); for (let k = 3; k; k--) { num.textContent = k; beep(660, 90); await wait(900); if (!alive()) return false; } num.remove(); return true; };
+    const ready = (label, fn) => { $('next').textContent = label; $('next').disabled = $('next').hidden = false; $('next').onclick = fn; };
+    // Records a video or a voice, plays it back, and lets the customer keep it or do it again.
+    const record = async () => {
+      cam.querySelectorAll('.pills, .back, .voice, audio').forEach((e) => e.remove()); if (played) { URL.revokeObjectURL(played); played = null; } S.media = null;
+      $('next').hidden = true; $('back').style.visibility = 'hidden'; pose.textContent = 'เตรียมตัว';
+      let level = () => 0;
+      if (mode === 'audio') { const v = el('<div class="voice"><i></i><span class="material-symbols-outlined" aria-hidden="true">mic</span></div>'); cam.insertBefore(v, pose); meter ??= new AudioContext(); const an = meter.createAnalyser(), buf = new Uint8Array(512); an.fftSize = 512; meter.createMediaStreamSource(mic).connect(an); level = () => { an.getByteTimeDomainData(buf); v.firstChild.style.setProperty('--v', 1 + Math.min(.8, Math.max(...buf.map((n) => Math.abs(n - 128))) / 80)); }; }
+      if (!await count()) return; await wait(150); if (!alive()) return;
+      const chunks = [], type = FORMATS[mode].find((t) => MediaRecorder.isTypeSupported(t)), frames = [];
+      rec = new MediaRecorder(new MediaStream([...(mode === 'video' ? stream.getVideoTracks() : []), ...mic.getAudioTracks()]), { ...(type && { mimeType: type }), videoBitsPerSecond: 2.5e6, audioBitsPerSecond: 96000 });
+      rec.ondataavailable = (e) => chunks.push(e.data); const ended = new Promise((ok) => { rec.onstop = ok; }), t0 = performance.now(), tag = el('<div class="rec">0:00</div>'); cam.append(tag); rec.start();
+      pose.textContent = mode === 'video' ? 'กำลังอัด พูดได้เลย' : 'กำลังอัดเสียง พูดได้เลย'; ready('พอแล้ว หยุดอัด', () => rec.stop()); $('next').disabled = true;
+      while (alive() && rec.state === 'recording') { const s = (performance.now() - t0) / 1000; tag.textContent = `0:${String(Math.floor(s)).padStart(2, '0')}`; level(); if (s >= MIN_S) $('next').disabled = false; if (mode === 'video' && s >= frames.length + .4) frames.push(grab(video)); if (s >= MAX_S) rec.stop(); await wait(60); }
+      await ended; if (!alive()) return; tag.remove(); const blob = new Blob(chunks, { type: rec.mimeType.split(';')[0] });
+      if (!blob.size) return other('อัดไม่สำเร็จ ลองใหม่อีกครั้ง');
+      S.media = blob; played = URL.createObjectURL(blob);
+      if (mode === 'video') { const n = frames.length - 1; S.photos = [...new Set([Math.round(n / 2), 0, n])].map((i) => frames[i]); S.chosen = [0]; }
+      const back = el(mode === 'video' ? '<video class="back" playsinline></video>' : '<audio></audio>'); back.src = played; cam.insertBefore(back, pose); back.play().catch(() => {});
+      const pills = el('<div class="pills"><button>เล่นอีกครั้ง</button><button>อัดใหม่</button></div>'); cam.append(pills); pills.firstChild.onclick = () => { back.currentTime = 0; back.play(); }; pills.lastChild.onclick = record;
+      pose.textContent = mode === 'video' ? 'ชอบไหม' : 'ฟังดูก่อน ชอบไหม'; $('back').style.visibility = ''; ready('ใช้อันนี้', () => go(step + 1));
+    };
+    if (mode === 'video') { ready('พร้อมแล้ว เริ่มอัด', record); return; }
+    $('next').disabled = false;
+    $('next').onclick = async () => {
+      $('next').hidden = true; $('back').style.visibility = 'hidden'; S.photos = []; S.items = []; S.media = null;
+      for (let i = 0; i < POSES.length; i++) {
+        pose.textContent = POSES[i]; $('side').textContent = `${i + 1}/${POSES.length}`;
+        const num = el('<div class="num"></div>'); cam.append(num);
+        for (let k = 3; k; k--) { num.textContent = k; beep(660, 90); await wait(900); if (!alive()) return; }
+        num.remove(); beep(1100, 160); S.photos.push(stream ? grab(video) : samples[i]); const f = el('<div class="flash"></div>'); cam.append(f); await wait(700); f.remove(); if (!alive()) return;
+      }
+      S.chosen = POSTCARD ? [0] : S.photos.map((_, i) => i).slice(0, S.n); if (mode !== 'audio') return go(step + 1);
+      $('title').textContent = 'ฝากเสียงไว้'; $('sub').textContent = `ปีนี้อยากจำอะไรไว้ เล่าได้ไม่เกิน ${MAX_S} วินาที`; $('side').textContent = ''; pose.textContent = 'ถ่ายรูปเสร็จแล้ว ต่อไปอัดเสียง'; ready('เริ่มอัดเสียง', record);
+    };
+  },
+};
+function grab(v) { const r = slotRatio(), vw = v.videoWidth, vh = v.videoHeight, w = Math.min(vw, vh * r), h = w / r, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.translate(w, 0); x.scale(-1, 1); x.drawImage(v, (vw - w) / 2, (vh - h) / 2, w, h, 0, 0, w, h); return c; }
+const choose = {
+  title: () => (POSTCARD ? 'ชอบรูปไหนที่สุด' : 'เลือกรูปที่ชอบ'), sub: () => (POSTCARD ? (S.kind === 'video' ? 'เลือกภาพจากวิดีโอไปอยู่บนการ์ด' : 'แตะเลือก 1 รูป') : 'เลือกไว้ให้แล้ว แตะเพื่อเอาออกหรือใส่เพิ่ม'), next: 'ต่อไป',
+  show(body) {
+    const box = el(`<div class="shots ${S.photos.length > 3 ? 'six' : ''}"></div>`); body.append(box);
+    S.photos.forEach((p, i) => { const b = el(`<button class="pick" aria-label="รูปที่ ${i + 1}"><img alt=""></button>`); b.querySelector('img').src = url(p); b.onclick = () => { if (POSTCARD) S.chosen = [i]; else if (!S.chosen.includes(i)) { if (S.chosen.length >= S.n) S.chosen.shift(); S.chosen.push(i); } else if (S.chosen.length > 1) S.chosen = S.chosen.filter((x) => x !== i); mark(); }; b.dataset.i = i; box.append(b); });
+    const mark = () => press(box, (b) => S.chosen.includes(+b.dataset.i)); mark();
+  },
+};
+const words = {
+  title: () => 'อยากเขียนอะไรถึงใคร', sub: () => 'ตรวจการ์ดให้เรียบร้อย กดพิมพ์แล้วแก้ไม่ได้', next: 'พิมพ์เลย',
+  async show(body, alive) {
+    const box = el('<div class="words"><div class="list"></div><div class="fit"><img alt="ตัวอย่างการ์ด"></div></div>'), list = box.firstChild; body.append(box);
+    await messageFont(); if (!alive()) return;
+    for (const [k, name, icon, sub] of [['pen', 'เขียนเองด้วยปากกา', 'edit', 'พิมพ์เส้นว่างให้เขียน'], ['type', 'พิมพ์ข้อความ', 'keyboard', 'ไม่เกิน 3 บรรทัด']]) { const b = el(`<button class="pick"><span class="material-symbols-outlined" aria-hidden="true">${icon}</span><span><b>${name}</b><small>${sub}</small></span></button>`); b.dataset.k = k; b.onclick = () => { if (k === 'type') typing(); else { S.words = k; draw(); } }; list.append(b); }
+    const typing = () => {
+      const hold = () => void call('view').catch(() => {}), keep = setInterval(hold, 180_000); hold();      // the card stays reserved while they write
+      const shut = openKeys({ text: S.text, insert: CARD_FRAMES[S.layout].insert, preview: (t) => card(S.photos[S.chosen[0]], 'type', S.layout, t).then((r) => r.canvas),
+        done: (t) => { clearInterval(keep); S.text = t; S.words = t ? 'type' : 'pen'; draw(); }, cancel: () => clearInterval(keep) });
+      cleanup = () => { clearInterval(keep); shut(); };
+    };
+    const file = S.media ? (S.kind === 'video' ? 'รูปและวิดีโอ' : 'รูปและเสียง') : 'รูป';
+    const consent = el(`<label class="choice"><input type="checkbox"><span>ไม่เอา QR<br><small>ถ้าไม่ติ๊ก การ์ดจะมี QR และเก็บ${file}ไว้ 1 ปี ใครมีการ์ดก็เปิดดูได้</small></span></label>`); list.append(consent);      // the QR is there unless they say no
+    consent.querySelector('input').checked = !S.keep; consent.querySelector('input').onchange = (e) => { S.keep = !e.target.checked; draw(); };
+    let run = 0; const draw = async () => {
+      const me = ++run; press(list, (b) => b.dataset.k === S.words); list.querySelector('[data-k=type] small').textContent = S.text ? 'แตะเพื่อแก้ข้อความ' : 'ไม่เกิน 3 บรรทัด'; $('next').disabled = true;
+      const { canvas: c, overflow } = await card(S.photos[S.chosen[0]], S.words); if (!alive() || me !== run) return;
+      S.result = c; box.querySelector('img').src = url(c); $('sub').textContent = overflow ? 'ข้อความยาวเกินการ์ดแบบนี้ แตะพิมพ์ข้อความเพื่อทำให้สั้นลง' : words.sub(); $('next').onclick = ask; $('next').disabled = overflow;
+    };
+    let clipSent = null;
+    const ask = () => {
+      if (S.media && !S.keep) { $('sub').textContent = 'เลือกไม่เอา QR ไว้ คลิปจะไม่ถูกเก็บ กดพิมพ์อีกครั้งถ้าต้องการแบบนี้'; $('next').onclick = send; return; }
+      send();
+    };
+    $('next').onclick = ask;
+    const send = async () => {
+      list.inert = true; $('back').disabled = $('next').disabled = true; const say = (t) => { if (alive()) $('sub').textContent = t; };
+      try {
+        say('กำลังส่งรูป'); const small = document.createElement('canvas'); small.width = PHOTO.w; small.height = PHOTO.h; small.getContext('2d').drawImage(S.photos[S.chosen[0]], 0, 0, PHOTO.w, PHOTO.h);
+        await call('photo', await jpeg(small), 'image/jpeg');
+        if (S.media && S.keep && clipSent !== S.media) { say('กำลังส่งคลิป'); await uploadClip(call, S.media); clipSent = S.media; }
+        await call('save', { texts: [S.text], pen: S.words === 'pen', keep: S.keep, frame: S.layout });
+        say('กำลังส่งไปพิมพ์'); await call('send', await jpeg(S.result), 'image/jpeg');
+      } catch (e) {
+        if (!(e.code === 'closed' && ['queued', 'printing', 'printed'].includes(e.data.status))) {      // else: it had arrived, only the answer was lost
+          if (e.code === 'closed' || e.code === 'link_invalid') return stop('หมดเวลาแล้ว', 'กรอกโค้ดเดิมอีกครั้งเพื่อเริ่มใหม่ สิทธิ์ยังอยู่');
+          say('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วกดพิมพ์อีกครั้ง สิทธิ์ยังไม่ถูกใช้'); list.inert = false; $('back').disabled = $('next').disabled = false; return;
+        }
+      }
+      $('back').disabled = false; if (alive()) go(step + 1);
+    };
+    await draw();
+  },
+};
+const decorate = {
+  title: () => 'แต่งรูปให้สนุก', sub: () => 'แตะกรอบหรือสติกเกอร์ ไม่แต่งก็กดพิมพ์ได้เลย', next: 'พิมพ์เลย',
+  async show(body, alive) {
+    const box = el('<div class="deco"><div id="hold"><div id="stage"><img class="base" alt="แผ่นรูป"></div></div><div class="tools"><h2>กรอบ</h2><div class="sw"></div><h2>สติกเกอร์</h2><div class="tray"></div></div></div>'); body.append(box);
+    const stage = $('stage'), hold = $('hold'), sw = box.querySelector('.sw'), tray = box.querySelector('.tray');
+    const fit = () => { const h = Math.min(hold.clientHeight, hold.clientWidth * 148 / 105); stage.style.height = h + 'px'; stage.style.width = h * 105 / 148 + 'px'; }; fit(); addEventListener('resize', fit);
+    const ed = new DecorEditor({ stage, width: 1050, height: 1480, onChange: () => { S.items = ed.items; } }); ed.load(S.items);
+    let base, busy = false, run = 0;
+    for (const [k, f] of Object.entries(FRAMES)) { const b = el(`<button class="pick" aria-label="${f.name}"></button>`), c = document.createElement('canvas'); c.width = c.height = 120; const x = c.getContext('2d'); x.scale(4.6, 4.6); x.fillStyle = f.bg; x.fillRect(0, 0, 40, 40); f.draw(x); b.style.backgroundImage = `url(${c.toDataURL()})`; b.dataset.k = k; b.onclick = () => { S.frame = k; draw(); }; sw.append(b); }
+    const draw = async () => { const me = ++run; press(sw, (b) => b.dataset.k === S.frame); const c = await sheet(); if (!alive() || me !== run) return; base = c; stage.querySelector('.base').src = url(c); };
+    const finish = async () => { if (busy) return; busy = true; $('next').disabled = true; const c = await sheet(); const done = await ed.compose(c, c.width); if (!alive()) return; S.items = ed.items; S.result = done; go(step + 1); };
+    $('next').onclick = finish;
+    let left = DECOR_S; const tick = () => { $('side').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; if (left-- <= 0) { clearInterval(t); finish(); } }; const t = setInterval(tick, 1000); tick();
+    cleanup = () => { clearInterval(t); removeEventListener('resize', fit); };
+    await draw();
+    for (const [name, body] of Object.entries(FUN)) { const u = funUrl(body), b = el(`<button aria-label="${name}"><img alt=""></button>`); b.firstChild.src = u; b.onclick = () => ed.add({ url: u, size: .2 }); tray.append(b); }
+    try { const set = await (await fetch('/stickers/newyear/stickers.json')).json(); if (!alive()) return; for (const it of [...set.groups].flatMap((g) => g.items)) { const u = `/stickers/newyear/${it.file}`, b = el(`<button class="${it.w > it.h * 1.6 ? 'wide' : ''}" aria-label="${it.label}"><img alt="" src="${u}"></button>`); b.onclick = () => ed.add({ url: u, w: it.w, h: it.h, size: (it.size || .4) * .6 }); tray.append(b); } } catch { tray.textContent = 'โหลดสติกเกอร์ไม่ได้ กดพิมพ์ต่อได้เลย'; }
+  },
+};
+const outBox = () => { const box = el('<div class="slot"><div class="mouth"></div><div class="out"><img alt="งานที่พิมพ์"></div></div>'); box.querySelector('img').src = url(S.result); return box; };
+const done = {                          // sticker example only
+  title: () => 'กำลังพิมพ์', sub: () => 'จำลองการพิมพ์ รอสักครู่', next: 'กลับหน้าแรก',
+  show(body, alive) {
+    body.append(outBox()); $('back').style.visibility = 'hidden'; $('next').hidden = true; $('next').onclick = () => location.assign('home.html');
+    const t = setTimeout(() => { if (!alive()) return; $('title').textContent = 'ตัวอย่างก่อนพิมพ์'; $('sub').textContent = 'ตัดแบ่งกัน แล้วลอกแปะได้เลย'; $('next').hidden = $('real').hidden = false; }, 5200); cleanup = () => clearTimeout(t);
+  },
+};
+const printing = {
+  title: () => 'กำลังพิมพ์โปสการ์ด', sub: () => 'ใช้เวลาประมาณ 1 นาที', next: 'กลับหน้าแรก',
+  async show(body, alive) {
+    $('back').style.visibility = 'hidden'; $('next').hidden = true; body.append(el('<div class="fit"><img alt="การ์ดของคุณ"></div>')); body.querySelector('img').src = url(S.result);
+    const awake = setInterval(() => idle.reset(), 20000); cleanup = () => clearInterval(awake);
+    for (let tries = 0; alive(); tries++) {
+      let r = await window.PhotoboothPrinter.printPostcard({ ticketId: T.ticketId }).catch(() => ({ status: 'offline' }));
+      if (r.status === 'none' || r.error === 'network_error' || !r.status) { const v = await call('view').catch(() => ({})); r = { status: v.status === 'printed' || v.status === 'check' ? v.status : v.status === 'printing' ? 'busy' : 'offline' }; }
+      if (!alive()) return;
+      if (r.status === 'busy' && tries < 80) { $('sub').textContent = `กำลังพิมพ์ใบก่อนหน้า ของคุณเป็นใบถัดไป (คิว ${T.no})`; await new Promise((ok) => setTimeout(ok, 3000)); continue; }
+      clearInterval(awake); idle.reset(); $('next').hidden = false;
+      if (r.status === 'printed') {
+        body.replaceChildren(outBox()); $('title').textContent = 'พิมพ์เสร็จแล้ว รับโปสการ์ดได้เลย';
+        $('sub').textContent = [S.words === 'pen' && 'หยิบปากกามาเขียนต่อได้เลย', S.keep && 'สแกน QR เพื่อเปิดดู', CARD_FRAMES[S.layout].insert && 'ตัดตามเส้นประแล้วประกบหลังชนกัน'].filter(Boolean).join(' • ');
+      } else if (r.status === 'check') { $('title').textContent = 'กรุณาให้พนักงานช่วยดูเครื่องพิมพ์'; $('sub').textContent = `การพิมพ์สะดุด โค้ดของคุณยังไม่เสียสิทธิ์ แจ้งเลขคิว ${T.no}`; }
+      else { $('title').textContent = 'เครื่องพิมพ์ยังไม่พร้อม'; $('sub').textContent = `การ์ดของคุณเก็บไว้แล้ว เลขคิว ${T.no} แจ้งพนักงาน แล้วกดลองอีกครั้ง`; $('next').textContent = 'ลองพิมพ์อีกครั้ง'; $('next').onclick = () => go(step); return; }
+      $('next').onclick = () => location.assign('home.html'); return;
+    }
+  },
+};
+$('real').onclick = async () => { const wide = S.result.width > S.result.height; $('paperImg').style.width=wide?'148mm':'105mm'; $('paperImg').style.height=wide?'105mm':'148mm'; $('page').textContent = `@page{size:${wide ? '148mm 105mm' : '105mm 148mm'};margin:0}`; $('paperImg').src = S.result.toDataURL('image/png'); await $('paperImg').decode(); print(); };
+
+const feature = POSTCARD ? await window.PhotoboothDevice?.getPostcard?.().catch(() => null) : null;
+const STEPS = POSTCARD ? [...(feature?.phone ? [where] : []), layout, kind, shoot, choose, words, printing] : [pick, shoot, choose, decorate, done];
+function go(n) {
+  cleanup(); cleanup = () => {}; step = n; const me = ++token, s = STEPS[n], alive = () => me === token;
+  $('title').textContent = s.title(); $('sub').textContent = s.sub(); $('side').textContent = ''; $('next').textContent = s.next; $('next').disabled = $('next').hidden = false; $('next').onclick = () => go(step + 1); $('real').hidden = true; $('back').style.visibility = '';
+  $('dots').replaceChildren(...STEPS.map((_, i) => el(`<i class="${i <= n ? 'on' : ''} ${i === n ? 'now' : ''}"></i>`))); $('dots').setAttribute('aria-label', `ขั้นที่ ${n + 1} จาก ${STEPS.length}`);
+  $('body').replaceChildren(); void s.show($('body'), alive);
+}
+const leave = () => { if (T) void window.PhotoboothDevice.leavePostcard({ ticketId: T.ticketId }); location.assign('home.html'); };    // gives the held print back
+$('back').onclick = () => { if (step === 0) leave(); else go(step - 1); };
+const idle = new IdleTimer(120000, 'home.html'); idle.start();
+// Same rule as the receipt flow: in redeem mode nobody gets in without a code.
+if (Kiosk.mode === 'redeem' && !Session.authorization?.passId) location.replace(menuLink('payment.html', POSTCARD ? 'postcard' : 'sticker'));
+else if (POSTCARD && !feature?.enabled) stop('ตู้นี้ยังไม่ได้เปิดโปสการ์ด', 'เปิดใช้งานได้ในหน้าแอดมิน');
+else go(0);
+</script>
+</body></html>
